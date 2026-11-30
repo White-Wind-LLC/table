@@ -23,8 +23,10 @@ import ua.wwind.table.generated.resources.arrow_upward_rounded
 import ua.wwind.table.generated.resources.check_rounded
 import ua.wwind.table.generated.resources.close_rounded
 import ua.wwind.table.generated.resources.content_copy_rounded
+import ua.wwind.table.generated.resources.date_range_rounded
 import ua.wwind.table.generated.resources.delete_rounded
 import ua.wwind.table.generated.resources.drag_indicator_rounded
+import ua.wwind.table.generated.resources.edit_rounded
 import ua.wwind.table.generated.resources.error_outline_rounded
 import ua.wwind.table.generated.resources.filter_alt_filled
 import ua.wwind.table.generated.resources.filter_alt_outlined
@@ -145,4 +147,10 @@ public object TableIcons {
 
     /** Material `Icons.Rounded.MoreVert`. */
     public val MoreVert: DrawableResource get() = Res.drawable.more_vert_rounded
+
+    /** Material `Icons.Rounded.Edit`. */
+    public val Edit: DrawableResource get() = Res.drawable.edit_rounded
+
+    /** Material `Icons.Rounded.DateRange`. */
+    public val DateRange: DrawableResource get() = Res.drawable.date_range_rounded
 }

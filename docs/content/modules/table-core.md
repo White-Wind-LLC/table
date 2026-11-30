@@ -53,6 +53,7 @@ row selection, i18n, styling/customization, and dynamic or fixed row height.
   Ukraine region as en-US and formats `10/08/2026`; set the format locale in the app's JVM arguments, e.g.
   `-Duser.language.format=uk -Duser.country.format=UA`, to get `08.10.2026`. Don't use
   `-Djava.locale.providers=HOST`: on macOS it returns full day names for short styles and breaks the date picker.
+  The date picker's text input mode takes a typed date in the order and separators of `formatDate`.
   Override `formatDate` / `formatNumber` for a fixed format:
 
   ```kotlin

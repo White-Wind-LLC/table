@@ -10,7 +10,7 @@ import kotlin.math.abs
  * four-digit year and ASCII digits.
  */
 internal class DatePattern private constructor(
-    private val parts: List<Part>,
+    val parts: List<Part>,
 ) {
     fun format(date: LocalDate): String =
         parts.joinToString("") { part ->
@@ -22,7 +22,7 @@ internal class DatePattern private constructor(
             }
         }
 
-    private sealed interface Part {
+    sealed interface Part {
         data object Year : Part
 
         data object Month : Part
@@ -102,6 +102,8 @@ internal class DatePattern private constructor(
          * that field at full width; other letters (era, weekday) are dropped; quoted text is literal.
          */
         fun parse(pattern: String): DatePattern = DatePattern(Parser(pattern).parse())
+
+        fun of(parts: List<Part>): DatePattern = DatePattern(parts)
 
         private fun Int.twoDigits(): String = toString().padStart(2, '0')
 
