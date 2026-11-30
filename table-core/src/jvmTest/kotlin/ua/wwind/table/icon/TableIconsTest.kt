@@ -49,6 +49,8 @@ class TableIconsTest {
             "MoreVert" to TableIcons.MoreVert,
             "KeyboardArrowDown" to TableIcons.KeyboardArrowDown,
             "Warning" to TableIcons.Warning,
+            "Edit" to TableIcons.Edit,
+            "DateRange" to TableIcons.DateRange,
         )
 
     private fun loadAll(): Map<String, ImageVector> {

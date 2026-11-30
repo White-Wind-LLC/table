@@ -63,6 +63,18 @@ public sealed class UiString {
 
     public object DatePickerClear : UiString()
 
+    /** Accessibility label of the date picker button that switches to typing the date. */
+    public object DatePickerSwitchToTextInput : UiString()
+
+    /** Accessibility label of the date picker button that switches back to the calendar. */
+    public object DatePickerSwitchToCalendar : UiString()
+
+    /** Error under a typed date that is not a real date. */
+    public object DatePickerInvalidDate : UiString()
+
+    /** Error under a typed date the field does not accept. */
+    public object DatePickerDateNotAllowed : UiString()
+
     // Boolean titles
     public object BooleanTrueTitle : UiString()
 
@@ -379,7 +391,10 @@ public interface StringProvider {
     @Composable
     public fun get(key: UiString): String
 
-    /** Date shown in date filter fields and active-filter chips. Defaults to [defaultFormatDate]. */
+    /**
+     * Date shown in date filter fields and active-filter chips; the date picker's text input mode takes a typed
+     * date in the same field order and separators. Defaults to [defaultFormatDate].
+     */
     @Composable
     public fun formatDate(date: LocalDate): String = defaultFormatDate(date)
 
@@ -508,6 +523,14 @@ public object DefaultStrings : StringProvider {
             UiString.DatePickerCancel -> "Cancel"
 
             UiString.DatePickerClear -> "Clear"
+
+            UiString.DatePickerSwitchToTextInput -> "Switch to text input mode"
+
+            UiString.DatePickerSwitchToCalendar -> "Switch to calendar input mode"
+
+            UiString.DatePickerInvalidDate -> "Enter a valid date"
+
+            UiString.DatePickerDateNotAllowed -> "Date not allowed"
 
             // Boolean
             UiString.BooleanTrueTitle -> "Yes"
