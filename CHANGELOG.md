@@ -2,15 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
-### Unreleased
+### 3.10.0 — 2026-11-30
+
+The date picker's text input follows the app's date format.
 
 - Fixed: the date picker's text input mode takes the date in the field order and separators
   `StringProvider.formatDate` shows it with (`01.12.2026`), instead of Material 3's platform-locale pattern
-  (`MM/DD/YYYY` on an English system). Applies to the date filter and the format dialog's date condition.
+  (`MM/DD/YYYY` on an English system). Applies to the date filter and the format dialog's date condition
+  ([#178](https://github.com/White-Wind-LLC/table/pull/178)).
 - Added: `TableDatePicker`, Material 3's `DatePicker` with that text input mode, for date fields of your own.
 - Added: `UiString.DatePickerSwitchToTextInput`, `DatePickerSwitchToCalendar`, `DatePickerInvalidDate` and
   `DatePickerDateNotAllowed`; a `StringProvider` with an exhaustive `when` over `UiString` must translate them.
   `TableIcons.Edit` and `TableIcons.DateRange` draw the mode toggle.
+
+Compare: [v3.9.0...v3.10.0](https://github.com/White-Wind-LLC/table/compare/v3.9.0...v3.10.0)
 
 ### 3.9.0 — 2026-11-19
 
