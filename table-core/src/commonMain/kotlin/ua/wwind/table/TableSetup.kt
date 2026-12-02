@@ -11,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import co.touchlab.kermit.Logger
 import ua.wwind.table.state.RowBlocksState
-import ua.wwind.table.state.SortState
 import ua.wwind.table.state.TableState
 
 // Setup helpers for the table entry points in Table.kt: what a caller declared, reconciled into
@@ -174,10 +173,13 @@ internal fun <C> ScrollToTopOnSortChange(
     state: TableState<C>,
     verticalState: LazyListState,
 ) {
-    var rememberedSort by rememberSaveable { mutableStateOf<SortState<C>?>(null) }
+    // The sort the list last scrolled to the top for, kept as a text key: a column may be of any type, and the saved
+    // state takes only what an Android Bundle holds.
+    var rememberedSortKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(state.sort) {
-        if (state.sort == rememberedSort) return@LaunchedEffect
-        rememberedSort = state.sort
+        val sortKey = state.sort?.let { "${it.column}|${it.order}" }
+        if (sortKey == rememberedSortKey) return@LaunchedEffect
+        rememberedSortKey = sortKey
         if (verticalState.canScrollBackward) {
             Logger.d { "state.sort performs scroll to top" }
             verticalState.scrollToItem(0)
