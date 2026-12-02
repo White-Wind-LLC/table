@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+### Unreleased
+
+- Fixed: a sorted table no longer crashes an Android app when its screen's state is saved, such as when another
+  screen opens over it. The table kept the last sort in saved state as a `SortState`, which a `Bundle` cannot hold;
+  it now keeps a text key of the column and the order.
+
 ### 3.10.0 — 2026-11-30
 
 The date picker's text input follows the app's date format.
