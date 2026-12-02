@@ -2,11 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-### Unreleased
+### 3.10.1 — 2026-12-02
+
+A sorted table no longer crashes an Android app when its screen goes into the back stack.
 
 - Fixed: a sorted table no longer crashes an Android app when its screen's state is saved, such as when another
   screen opens over it. The table kept the last sort in saved state as a `SortState`, which a `Bundle` cannot hold;
-  it now keeps a text key of the column and the order.
+  it now keeps a text key of the column and the order ([#179](https://github.com/White-Wind-LLC/table/pull/179)).
+
+Compare: [v3.10.0...v3.10.1](https://github.com/White-Wind-LLC/table/compare/v3.10.0...v3.10.1)
 
 ### 3.10.0 — 2026-11-30
 
