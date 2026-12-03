@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,8 +30,8 @@ public fun <E : Enum<E>, FILTER> FormatDialogFieldTab(
     Box(modifier = modifier) {
         LazyColumn(modifier = Modifier.fillMaxSize(), state = lazyListState) {
             items(entries) { field ->
-                ListItem(
-                    headlineContent = {
+                DialogListItem(
+                    content = {
                         Text(getTitle(field))
                     },
                     leadingContent = {

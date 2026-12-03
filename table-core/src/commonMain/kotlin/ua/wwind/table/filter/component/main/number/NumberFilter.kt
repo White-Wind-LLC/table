@@ -9,8 +9,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -85,15 +87,21 @@ internal fun <T : Number> NumberFilter(
     }
 
     if (!isNullConstraint && isBetween && filter.rangeOptions != null) {
+        val sliderFrom = filter.delegate.toSliderValue(fromValue)
+        val sliderTo = filter.delegate.toSliderValue(toValue)
+        val trackRange = filter.delegate.toSliderValue(min)..filter.delegate.toSliderValue(max)
+        val sliderState = remember(trackRange) { RangeSliderState(sliderFrom, sliderTo, trackRange = trackRange) }
+        // Set on every composition: rememberRangeSliderState would keep the first values.
+        sliderState.startValue = sliderFrom
+        sliderState.endValue = sliderTo
         RangeSlider(
-            value = filter.delegate.toSliderValue(fromValue)..filter.delegate.toSliderValue(toValue),
+            state = sliderState,
             onValueChange = { range ->
                 val newFrom = filter.delegate.fromSliderValue(range.start)
                 val newTo = filter.delegate.fromSliderValue(range.endInclusive)
                 numberFilterState.onTextChange(inputFormat.format(newFrom))
                 numberFilterState.onSecondTextChange(inputFormat.format(newTo))
             },
-            valueRange = filter.delegate.toSliderValue(min)..filter.delegate.toSliderValue(max),
         )
     }
 

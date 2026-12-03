@@ -18,7 +18,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
@@ -278,7 +277,7 @@ private fun <E : Enum<E>, FILTER> ReorderableCollectionItemScope.FormatRuleRow(
         tonalElevation = elevation.value,
         onClick = onOpen,
     ) {
-        ListItem(
+        DialogListItem(
             // ListItem merges its own semantics, so screen readers focus it, not the Surface around it.
             modifier =
                 Modifier.semantics {
@@ -292,7 +291,7 @@ private fun <E : Enum<E>, FILTER> ReorderableCollectionItemScope.FormatRuleRow(
                 item.cellStyle.styleLabels(strings).takeIf { it.isNotEmpty() }?.let {
                     { Text(it.joinToString(", "), maxLines = 1) }
                 },
-            headlineContent = {
+            content = {
                 Text(
                     buildRuleTitle(rule = item, getFieldTitle = getTitle, filtersProvider = filters, strings = strings),
                     maxLines = 1,

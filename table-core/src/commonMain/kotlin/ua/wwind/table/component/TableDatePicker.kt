@@ -9,6 +9,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.delete
+import androidx.compose.foundation.text.input.insert
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
@@ -39,14 +46,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import ua.wwind.table.filter.component.main.date.datePickerMillisToLocalDate
@@ -162,30 +164,34 @@ private fun DateTextField(
     strings: StringProvider,
 ) {
     var digits by remember {
-        val initial = state.selectedDateMillis?.let { format.digitsOf(datePickerMillisToLocalDate(it)) }.orEmpty()
-        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+        mutableStateOf(
+            state.selectedDateMillis?.let { format.digitsOf(datePickerMillisToLocalDate(it)) }.orEmpty(),
+        )
     }
-    val typed = format.parse(digits.text)
+    val fieldState =
+        rememberValueTextFieldState(
+            value = digits,
+            onValueChange = { next ->
+                digits = next
+                val date = format.parse(next)
+                val millis = date?.toDatePickerMillis()?.takeIf { state.accepts(it, date.year) }
+                state.selectedDateMillis = millis
+                if (millis != null) state.displayedMonthMillis = millis
+            },
+            initialSelection = TextRange(digits.length),
+        )
+    val typed = format.parse(digits)
     val error =
         when {
-            digits.text.length < format.maxDigits -> null
+            digits.length < format.maxDigits -> null
             typed == null -> strings.get(UiString.DatePickerInvalidDate)
             !state.accepts(typed.toDatePickerMillis(), typed.year) -> strings.get(UiString.DatePickerDateNotAllowed)
             else -> null
         }
     val label = strings.get(UiString.FilterDateLabel)
     val focusRequester = remember { FocusRequester() }
-    val transformation = remember(format) { DigitsVisualTransformation(format) }
     OutlinedTextField(
-        value = digits,
-        onValueChange = { input ->
-            val next = input.digitsOnly(format.maxDigits)
-            digits = next
-            val date = format.parse(next.text)
-            val millis = date?.toDatePickerMillis()?.takeIf { state.accepts(it, date.year) }
-            state.selectedDateMillis = millis
-            if (millis != null) state.displayedMonthMillis = millis
-        },
+        state = fieldState.textFieldState,
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -198,14 +204,15 @@ private fun DateTextField(
         placeholder = { Text(format.placeholder, modifier = Modifier.clearAndSetSemantics {}) },
         supportingText = error?.let { { Text(it) } },
         isError = error != null,
-        visualTransformation = transformation,
+        inputTransformation = remember(format) { DigitsOnly(format.maxDigits).then(fieldState.inputTransformation) },
+        outputTransformation = remember(format) { DateSeparators(format) },
         keyboardOptions =
             KeyboardOptions(
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Number,
                 imeAction = ImeAction.Done,
             ),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
     )
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
@@ -216,31 +223,22 @@ private fun DatePickerState.accepts(
     year: Int,
 ): Boolean = year in yearRange && selectableDates.isSelectableYear(year) && selectableDates.isSelectableDate(millis)
 
-// Separators typed or pasted with the date are dropped: the transformation shows them.
-private fun TextFieldValue.digitsOnly(max: Int): TextFieldValue {
-    fun digitsBefore(offset: Int) = text.take(offset).count { it in '0'..'9' }.coerceAtMost(max)
-    val kept = text.filter { it in '0'..'9' }.take(max)
-    return TextFieldValue(kept, TextRange(digitsBefore(selection.start), digitsBefore(selection.end)))
+// Separators typed or pasted with the date are dropped: [DateSeparators] shows them.
+private class DigitsOnly(
+    private val max: Int,
+) : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        for (i in length - 1 downTo 0) {
+            if (charAt(i) !in '0'..'9') delete(i, i + 1)
+        }
+        if (length > max) delete(max, length)
+    }
 }
 
-private class DigitsVisualTransformation(
+private class DateSeparators(
     private val format: DateInputFormat,
-) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val digits = text.text
-        val shown = format.display(digits)
-        return TransformedText(
-            AnnotatedString(shown),
-            object : OffsetMapping {
-                override fun originalToTransformed(offset: Int): Int =
-                    format.displayOffset(digits, offset).coerceAtMost(shown.length)
-
-                override fun transformedToOriginal(offset: Int): Int = format.digitOffset(digits, offset)
-            },
-        )
+) : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        format.separators(length).forEach { (offset, text) -> insert(offset, text) }
     }
-
-    override fun equals(other: Any?): Boolean = other is DigitsVisualTransformation && other.format == format
-
-    override fun hashCode(): Int = format.hashCode()
 }

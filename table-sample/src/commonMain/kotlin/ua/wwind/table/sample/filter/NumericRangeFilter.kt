@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
@@ -207,15 +208,19 @@ private class NumericRangeFilterRenderer : CustomFilterRenderer<NumericRangeFilt
                     style = MaterialTheme.typography.bodyMedium,
                 )
 
+                val trackRange = dataMin.toFloat()..dataMax.toFloat()
+                val sliderState = remember(trackRange) { RangeSliderState(rangeMin, rangeMax, trackRange = trackRange) }
+                // Set on every composition: rememberRangeSliderState would keep the first values.
+                sliderState.startValue = rangeMin
+                sliderState.endValue = rangeMax
                 RangeSlider(
-                    value = rangeMin..rangeMax,
+                    state = sliderState,
                     onValueChange = { range ->
                         isUpdatingFromSlider = true
                         rangeMin = range.start
                         rangeMax = range.endInclusive
                     },
                     onValueChangeFinished = { applyFilter() },
-                    valueRange = dataMin.toFloat()..dataMax.toFloat(),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
