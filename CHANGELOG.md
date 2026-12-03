@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+### 3.11.0 — 2026-12-03
+
+The library builds against Compose Multiplatform 1.13.0 and stable Material 3. No API change.
+
+- Changed: Compose Multiplatform 1.12.0 → 1.13.0 and Material 3 1.12.0-alpha03 → 1.13.0. Consuming projects need
+  Compose Multiplatform 1.13.0 or newer.
+- Changed: Android projects need `compileSdk` 37.1, which Compose Multiplatform 1.13.0 requires:
+  `compileSdk { version = release(37) { minorApiLevel = 1 } }`.
+
+Compare: [v3.10.1...v3.11.0](https://github.com/White-Wind-LLC/table/compare/v3.10.1...v3.11.0)
+
 ### 3.10.1 — 2026-12-02
 
 A sorted table no longer crashes an Android app when its screen goes into the back stack.

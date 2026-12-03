@@ -18,12 +18,23 @@ val androidApplicationId: String = providers.gradleProperty("androidApplicationI
 
 android {
     // SDK versions from version catalog
-    compileSdk =
-        libs
-            .findVersion("android-compileSdk")
-            .get()
-            .requiredVersion
-            .toInt()
+    compileSdk {
+        version =
+            release(
+                libs
+                    .findVersion("android-compileSdk")
+                    .get()
+                    .requiredVersion
+                    .toInt(),
+            ) {
+                minorApiLevel =
+                    libs
+                        .findVersion("android-compileSdkMinor")
+                        .get()
+                        .requiredVersion
+                        .toInt()
+            }
+    }
 
     // Namespace derived or provided explicitly via -PandroidNamespace or -PbaseNamespace
     val androidNamespace: String =
