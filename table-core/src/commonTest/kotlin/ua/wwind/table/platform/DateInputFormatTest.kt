@@ -57,12 +57,8 @@ class DateInputFormatTest {
         assertThat(dotted.display("01122026")).isEqualTo("01.12.2026")
     }
 
-    @Test
-    fun `cursor offsets skip the separators`() {
-        // "01.1": digit offsets 0..3 map to 0, 1, 3, 4 in the shown text.
-        assertThat((0..3).map { dotted.displayOffset("011", it) }).isEqualTo(listOf(0, 1, 3, 4))
-        assertThat((0..4).map { dotted.digitOffset("011", it) }).isEqualTo(listOf(0, 1, 2, 2, 3))
-    }
+    private fun DateInputFormat.display(digits: String): String =
+        StringBuilder(digits).apply { separators(digits.length).forEach { (at, text) -> insert(at, text) } }.toString()
 
     private fun Int.pad(): String = toString().padStart(2, '0')
 }

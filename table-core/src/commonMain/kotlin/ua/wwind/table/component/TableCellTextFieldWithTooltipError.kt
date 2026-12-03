@@ -1,5 +1,6 @@
 package ua.wwind.table.component
 
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +52,7 @@ import ua.wwind.table.strings.currentStrings
  * @param trailingIcon the optional trailing icon to be displayed at the end of the text field container
  * @param prefix the optional prefix to be displayed before the input text in the text field
  * @param suffix the optional suffix to be displayed after the input text in the text field
- * @param visualTransformation transforms the visual representation of the input value
+ * @param outputTransformation changes how the text is shown, leaving [value] as is
  * @param keyboardOptions software keyboard options that contains configuration
  * @param keyboardActions when the input service emits an IME action, the corresponding callback is called
  * @param singleLine when true, this text field becomes a single horizontally scrolling text field
@@ -61,7 +63,6 @@ import ua.wwind.table.strings.currentStrings
  * @param colors [TextFieldColors] that will be used to resolve the colors used for this text field in different states
  * @param contentPadding the padding applied to the inner text field
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 public fun TableCellTextFieldWithTooltipError(
     value: String,
@@ -77,7 +78,7 @@ public fun TableCellTextFieldWithTooltipError(
     trailingIcon: @Composable (() -> Unit)? = null,
     prefix: @Composable (() -> Unit)? = null,
     suffix: @Composable (() -> Unit)? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    outputTransformation: OutputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     singleLine: Boolean = false,
@@ -87,6 +88,103 @@ public fun TableCellTextFieldWithTooltipError(
     shape: Shape = RectangleShape,
     colors: TextFieldColors = TextFieldDefaults.colors(),
     contentPadding: PaddingValues = TableTextFieldDefaults.reducedContentPadding(),
+) {
+    TooltipErrorBox(errorMessage, interactionSource, modifier) {
+        TableCellTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            readOnly = readOnly,
+            textStyle = textStyle,
+            label = label,
+            placeholder = placeholder,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+            prefix = prefix,
+            suffix = suffix,
+            isError = errorMessage.isNotEmpty(),
+            outputTransformation = outputTransformation,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            minLines = minLines,
+            interactionSource = interactionSource,
+            shape = shape,
+            colors = colors,
+            contentPadding = contentPadding,
+        )
+    }
+}
+
+@Deprecated(
+    message =
+        "Compose deprecated VisualTransformation. Use the overload with outputTransformation; " +
+            "this one will be removed in 4.0.",
+)
+// The parameter order is that of the released signature.
+@Suppress("DEPRECATION", "ComposableParamOrder")
+@Composable
+public fun TableCellTextFieldWithTooltipError(
+    value: String,
+    onValueChange: (String) -> Unit,
+    errorMessage: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    label: @Composable (() -> Unit)? = null,
+    placeholder: @Composable (() -> Unit)? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    prefix: @Composable (() -> Unit)? = null,
+    suffix: @Composable (() -> Unit)? = null,
+    visualTransformation: VisualTransformation,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    shape: Shape = RectangleShape,
+    colors: TextFieldColors = TextFieldDefaults.colors(),
+    contentPadding: PaddingValues = TableTextFieldDefaults.reducedContentPadding(),
+) {
+    TooltipErrorBox(errorMessage, interactionSource, modifier) {
+        TableCellTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            readOnly = readOnly,
+            textStyle = textStyle,
+            label = label,
+            placeholder = placeholder,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+            prefix = prefix,
+            suffix = suffix,
+            isError = errorMessage.isNotEmpty(),
+            visualTransformation = visualTransformation,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            minLines = minLines,
+            interactionSource = interactionSource,
+            shape = shape,
+            colors = colors,
+            contentPadding = contentPadding,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TooltipErrorBox(
+    errorMessage: String,
+    interactionSource: InteractionSource,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
 ) {
     val tooltipState = rememberTooltipState(isPersistent = true)
     val hasError = errorMessage.isNotEmpty()
@@ -135,30 +233,7 @@ public fun TableCellTextFieldWithTooltipError(
             hasAction = true,
             focusable = true,
         ) {
-            TableCellTextField(
-                value = value,
-                onValueChange = onValueChange,
-                enabled = enabled,
-                readOnly = readOnly,
-                textStyle = textStyle,
-                label = label,
-                placeholder = placeholder,
-                leadingIcon = leadingIcon,
-                trailingIcon = trailingIcon,
-                prefix = prefix,
-                suffix = suffix,
-                isError = hasError,
-                visualTransformation = visualTransformation,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                singleLine = singleLine,
-                maxLines = maxLines,
-                minLines = minLines,
-                interactionSource = interactionSource,
-                shape = shape,
-                colors = colors,
-                contentPadding = contentPadding,
-            )
+            content()
         }
     }
 }

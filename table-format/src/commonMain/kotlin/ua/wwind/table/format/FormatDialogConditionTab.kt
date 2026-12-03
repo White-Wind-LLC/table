@@ -30,11 +30,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -123,14 +123,14 @@ public fun <E : Enum<E>, FILTER> FormatDialogConditionTab(
                     Column {
                         val builtTitle = buildFilterHeaderTitle(filterData = filterData, strings = strings)
                         val hasFilterValues = (filterData.filterState.values?.isNotEmpty() == true)
-                        ListItem(
+                        DialogListItem(
                             overlineContent =
                                 if (builtTitle != null) {
                                     { Text(getTitle(filterData.field), maxLines = 1) }
                                 } else {
                                     null
                                 },
-                            headlineContent = {
+                            content = {
                                 if (builtTitle != null) {
                                     Text(builtTitle, maxLines = 1)
                                 } else {
@@ -739,13 +739,19 @@ internal fun <T : Number> FormatNumberFilter(
             }
         }
         if (isBetween && filter.rangeOptions != null) {
+            val sliderFrom = filter.delegate.toSliderValue(fromValue)
+            val sliderTo = filter.delegate.toSliderValue(toValue)
+            val trackRange = min.toFloat()..max.toFloat()
+            val sliderState = remember(trackRange) { RangeSliderState(sliderFrom, sliderTo, trackRange = trackRange) }
+            // Set on every composition: rememberRangeSliderState would keep the first values.
+            sliderState.startValue = sliderFrom
+            sliderState.endValue = sliderTo
             RangeSlider(
-                value = filter.delegate.toSliderValue(fromValue)..filter.delegate.toSliderValue(toValue),
+                state = sliderState,
                 onValueChange = { range ->
                     firstText = inputFormat.format(filter.delegate.fromSliderValue(range.start))
                     secondText = inputFormat.format(filter.delegate.fromSliderValue(range.endInclusive))
                 },
-                valueRange = min.toFloat()..max.toFloat(),
             )
         }
     }

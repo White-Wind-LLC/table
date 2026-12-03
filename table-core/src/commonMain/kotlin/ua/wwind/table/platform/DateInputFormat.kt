@@ -5,7 +5,7 @@ import kotlinx.datetime.number
 
 /**
  * Typing a date in the same field order and separators the table shows it with. The user types digits
- * only; [display] puts the separators back.
+ * only; [separators] are shown among them.
  */
 internal class DateInputFormat(
     pattern: DatePattern,
@@ -81,44 +81,19 @@ internal class DateInputFormat(
         return runCatching { LocalDate(year, month, day) }.getOrNull()
     }
 
-    /** [digits] with the separators of every field already started, e.g. `01.1` for `011`. */
-    fun display(digits: String): String =
-        buildString {
-            var at = 0
-            segments.forEach { segment ->
-                when (segment) {
-                    is Segment.Field -> {
-                        val end = minOf(at + segment.width, digits.length)
-                        if (at < end) append(digits, at, end)
-                        at = end
-                    }
-
-                    is Segment.Literal -> {
-                        if (segment.isShown(digits.length)) append(segment.text)
-                    }
-                }
+    /**
+     * The separators shown among [typed] digits, each at its offset in the shown text: insert them in order, so
+     * `011` becomes `01.1`.
+     */
+    fun separators(typed: Int): List<Pair<Int, String>> {
+        var inserted = 0
+        return segments
+            .filterIsInstance<Segment.Literal>()
+            .filter { it.isShown(typed) }
+            .map { literal ->
+                (literal.digitsBefore + inserted to literal.text).also { inserted += literal.text.length }
             }
-        }
-
-    /** Where the cursor after [offset] typed digits sits in [display]. */
-    fun displayOffset(
-        digits: String,
-        offset: Int,
-    ): Int =
-        offset +
-            segments.sumOf { segment ->
-                if (segment is Segment.Literal && segment.digitsBefore <= offset && segment.isShown(digits.length)) {
-                    segment.text.length
-                } else {
-                    0
-                }
-            }
-
-    /** How many digits lie before [offset] in [display]. */
-    fun digitOffset(
-        digits: String,
-        offset: Int,
-    ): Int = display(digits).take(offset).count { it in '0'..'9' }
+    }
 
     // A separator shows once a digit follows it; one after the last field shows when the date is complete.
     private fun Segment.Literal.isShown(typed: Int): Boolean =

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -32,7 +33,7 @@ import ua.wwind.table.config.TableRowStyle
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 internal fun runDragUiTest(block: suspend ComposeUiTest.() -> Unit): TestResult =
-    runComposeUiTest(effectContext = UnconfinedTestDispatcher(), block = block)
+    runComposeUiTest(ComposeUiTestConfig(effectContext = UnconfinedTestDispatcher()), block)
 
 internal data class BlockRow(
     val id: Int,

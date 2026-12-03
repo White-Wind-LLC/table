@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +44,7 @@ import androidx.compose.ui.unit.dp
  * @param suffix the optional suffix to be displayed after the input text in the text field
  * @param supportingText the optional supporting text to be displayed below the text field
  * @param isError indicates if the text field's current value is in error state
- * @param visualTransformation transforms the visual representation of the input value
+ * @param outputTransformation changes how the text is shown, leaving [value] as is
  * @param keyboardOptions software keyboard options that contains configuration
  * @param keyboardActions when the input service emits an IME action, the corresponding callback is called
  * @param singleLine when true, this text field becomes a single horizontally scrolling text field
@@ -71,7 +73,7 @@ public fun TableTextField(
     suffix: @Composable (() -> Unit)? = null,
     supportingText: @Composable (() -> Unit)? = null,
     isError: Boolean = false,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    outputTransformation: OutputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     singleLine: Boolean = false,
@@ -83,36 +85,104 @@ public fun TableTextField(
     contentPadding: PaddingValues = TableTextFieldDefaults.contentPadding(),
     showBorder: Boolean = true,
 ) {
-    // Merge text style with color from theme to ensure proper text visibility in dark mode
-    // Use error color when isError is true
-    val textColor =
-        if (isError) {
-            MaterialTheme.colorScheme.error
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
-
-    val mergedTextStyle =
-        textStyle.merge(
-            TextStyle(color = textColor),
-        )
+    val mergedTextStyle = textStyle.withFieldColor(isError)
 
     // Cursor and selection follow [colors], as in a Material text field; the default colors take the
     // selection from LocalTextSelectionColors, so an app theme that sets it is respected.
     val cursorColor = if (isError) colors.errorCursorColor else colors.cursorColor
+    val effectiveColors = colors.withBorder(showBorder)
 
-    // Apply transparent border colors when showBorder is false
-    val effectiveColors =
-        if (!showBorder) {
-            colors.copy(
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                errorIndicatorColor = Color.Transparent,
-            )
-        } else {
-            colors
-        }
+    val fieldState = rememberValueTextFieldState(value, onValueChange)
+    val state = fieldState.textFieldState
+    val lineLimits =
+        if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minLines, maxLines)
+
+    CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
+        BasicTextField(
+            state = state,
+            modifier = modifier.fillMaxWidth(),
+            enabled = enabled,
+            readOnly = readOnly,
+            inputTransformation = fieldState.inputTransformation,
+            textStyle = mergedTextStyle,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = keyboardActions.toHandler(keyboardOptions.imeAction),
+            lineLimits = lineLimits,
+            interactionSource = interactionSource,
+            cursorBrush = SolidColor(cursorColor),
+            outputTransformation = outputTransformation,
+            decorator =
+                OutlinedTextFieldDefaults.decorator(
+                    state = state,
+                    enabled = enabled,
+                    lineLimits = lineLimits,
+                    outputTransformation = outputTransformation,
+                    interactionSource = interactionSource,
+                    label = label?.let { { it() } },
+                    placeholder = placeholder,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    prefix = prefix,
+                    suffix = suffix,
+                    supportingText = supportingText,
+                    isError = isError,
+                    colors = effectiveColors,
+                    contentPadding = contentPadding,
+                    container = {
+                        OutlinedTextFieldDefaults.Container(
+                            enabled = enabled,
+                            isError = isError,
+                            interactionSource = interactionSource,
+                            colors = effectiveColors,
+                            shape = shape,
+                        )
+                    },
+                ),
+        )
+    }
+}
+
+@Deprecated(
+    message =
+        "Compose deprecated VisualTransformation. Use the overload with outputTransformation; " +
+            "this one will be removed in 4.0.",
+)
+// The parameter order is that of the released signature.
+@Suppress("DEPRECATION", "ComposableParamOrder")
+@Composable
+public fun TableTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    label: @Composable (() -> Unit)? = null,
+    placeholder: @Composable (() -> Unit)? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    prefix: @Composable (() -> Unit)? = null,
+    suffix: @Composable (() -> Unit)? = null,
+    supportingText: @Composable (() -> Unit)? = null,
+    isError: Boolean = false,
+    visualTransformation: VisualTransformation,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    contentPadding: PaddingValues = TableTextFieldDefaults.contentPadding(),
+    showBorder: Boolean = true,
+) {
+    val mergedTextStyle = textStyle.withFieldColor(isError)
+
+    // Cursor and selection follow [colors], as in a Material text field; the default colors take the
+    // selection from LocalTextSelectionColors, so an app theme that sets it is respected.
+    val cursorColor = if (isError) colors.errorCursorColor else colors.cursorColor
+    val effectiveColors = colors.withBorder(showBorder)
 
     CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
         BasicTextField(
@@ -161,6 +231,23 @@ public fun TableTextField(
         }
     }
 }
+
+// Text color from the theme, so the text stays visible in dark mode.
+@Composable
+private fun TextStyle.withFieldColor(isError: Boolean): TextStyle =
+    merge(TextStyle(color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface))
+
+private fun TextFieldColors.withBorder(showBorder: Boolean): TextFieldColors =
+    if (showBorder) {
+        this
+    } else {
+        copy(
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+        )
+    }
 
 /**
  * Contains default values used by [TableTextField].

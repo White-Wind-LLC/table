@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -69,8 +70,7 @@ class HeaderPointerFocusTest {
                 editCell { item, _, _ ->
                     val focus = remember { FocusRequester() }
                     BasicTextField(
-                        value = item,
-                        onValueChange = {},
+                        state = remember { TextFieldState(item) },
                         modifier = Modifier.testTag("editor").focusRequester(focus),
                     )
                     LaunchedEffect(Unit) { focus.requestFocus() }
