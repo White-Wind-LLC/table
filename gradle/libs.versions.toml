@@ -6,14 +6,15 @@ android-version-code = "65"
 
 # --- Android SDK & AGP ---
 android-compileSdk = "37"
+android-compileSdkMinor = "1"
 android-minSdk = "24"
 android-targetSdk = "37"
 agp = "9.4.1"
 
 # --- Kotlin Toolchain & Compose ---
 kotlin = "2.4.20"
-compose-multiplatform = "1.12.0"
-compose-material3 = "1.12.0-alpha03"
+compose-multiplatform = "1.13.0"
+compose-material3 = "1.13.0"
 
 # --- Core AndroidX ---
 androidx-core = "1.19.0"

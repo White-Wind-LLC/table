@@ -19,12 +19,23 @@ kotlin {
                 basePropertyName = "baseNamespace",
                 subjectLabel = "Android namespace",
             )
-        compileSdk =
-            libs
-                .findVersion("android-compileSdk")
-                .get()
-                .requiredVersion
-                .toInt()
+        compileSdk {
+            version =
+                release(
+                    libs
+                        .findVersion("android-compileSdk")
+                        .get()
+                        .requiredVersion
+                        .toInt(),
+                ) {
+                    minorApiLevel =
+                        libs
+                            .findVersion("android-compileSdkMinor")
+                            .get()
+                            .requiredVersion
+                            .toInt()
+                }
+        }
         minSdk =
             libs
                 .findVersion("android-minSdk")
