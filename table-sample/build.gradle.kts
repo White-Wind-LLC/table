@@ -67,7 +67,6 @@ kotlin {
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
-            implementation(libs.kotlin.test.annotations.common)
             implementation(libs.assertk)
             implementation(libs.coroutines.test)
             implementation(libs.turbine.turbine)
