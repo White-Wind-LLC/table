@@ -24,7 +24,7 @@ import androidx.compose.runtime.compositionLocalOf
 public class FullWidthRows<T>(
     /** Whether [item] is drawn as a full-width row rather than as cells. */
     public val isFullWidth: (item: T) -> Boolean,
-    /** The row's content, laid out in a box as wide as the viewport. */
+    /** The row's content, laid out in a box as wide as the viewport; `rowIndex` is the item's index in the table. */
     public val content: @Composable (rowIndex: Int, item: T) -> Unit,
 )
 

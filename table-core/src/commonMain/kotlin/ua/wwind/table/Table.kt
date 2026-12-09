@@ -262,15 +262,17 @@ public fun <T : Any, C, E> EditableTable(
 
     RegisterEditCallbacks(state, effectiveItemAt, onRowEditStart, onRowEditComplete, onEditCancel)
 
+    // Read only for this table's items, which are T, so erasing T is safe.
+    @Suppress("UNCHECKED_CAST")
+    val erasedFullWidthRows = fullWidthRows as FullWidthRows<Any>?
+
     CompositionLocalProvider(
         LocalTableState provides state,
         LocalStringProvider provides strings,
         LocalColumnMenuBuilder provides columnMenu.erased(),
         LocalTableTypography provides typography,
         LocalTableColors provides resolvedColors,
-        // Read only for this table's items, which are T, so erasing T is safe.
-        @Suppress("UNCHECKED_CAST")
-        LocalFullWidthRows provides fullWidthRows as FullWidthRows<Any>?,
+        LocalFullWidthRows provides erasedFullWidthRows,
     ) {
         EnsureSelectedCellVisibleEffect(
             visibleColumns = visibleColumns,
