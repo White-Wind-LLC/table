@@ -4,8 +4,14 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -25,6 +31,8 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isGreaterThan
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlinx.collections.immutable.persistentListOf
@@ -75,8 +83,15 @@ class FullWidthRowsKeyboardTest {
             }
         }
 
-    /** Shows [items], headings drawn full-width, and focuses the body. */
-    private fun ComposeUiTest.showTable(items: List<KeyRow>): () -> TableState<String> {
+    /**
+     * Shows [items], headings drawn full-width, and focuses the body. [items] may be a snapshot list
+     * the test changes; the table is composed while [shown] holds, its state outside it.
+     */
+    private fun ComposeUiTest.showTable(
+        items: List<KeyRow>,
+        verticalState: LazyListState? = null,
+        shown: () -> Boolean = { true },
+    ): () -> TableState<String> {
         lateinit var state: TableState<String>
         val before = FocusRequester()
         setContent {
@@ -95,14 +110,17 @@ class FullWidthRowsKeyboardTest {
             Column {
                 Box(Modifier.size(10.dp).focusRequester(before).focusable())
                 Box(Modifier.size(500.dp, 300.dp)) {
-                    EditableTable(
-                        itemsCount = items.size,
-                        itemAt = { items[it] },
-                        state = state,
-                        columns = columns,
-                        tableData = Unit,
-                        fullWidthRows = fullWidthRows,
-                    )
+                    if (shown()) {
+                        EditableTable(
+                            itemsCount = items.size,
+                            itemAt = { items[it] },
+                            state = state,
+                            columns = columns,
+                            tableData = Unit,
+                            verticalState = verticalState ?: rememberLazyListState(),
+                            fullWidthRows = fullWidthRows,
+                        )
+                    }
                 }
             }
         }
@@ -127,6 +145,9 @@ class FullWidthRowsKeyboardTest {
     }
 
     private fun (() -> TableState<String>).selectedRow(): Int? = this().selection.selectedCell?.rowIndex
+
+    private fun (() -> TableState<String>).selectedCell(): Pair<Int, String>? =
+        this().selection.selectedCell?.let { it.rowIndex to it.column }
 
     private fun ComposeUiTest.press(key: Key) {
         onRoot().performKeyInput { pressKey(key) }
@@ -254,5 +275,101 @@ class FullWidthRowsKeyboardTest {
 
             assertThat(state().selection.selectedCell).isNull()
             assertThat(state().selection.selectedIndex).isNull()
+        }
+
+    @Test
+    fun pageDownLandingOnAFullWidthRowMovesOnToTheNextRowWithCells() =
+        desktopOnlyTest {
+            val items = mutableStateListOf<KeyRow>().apply { addAll(List(40) { data(it) }) }
+            val verticalState = LazyListState()
+            val state = showTable(items, verticalState)
+            selectCell(state, 0)
+            press(Key.PageDown)
+            val landing = state.selectedRow()!!
+            assertThat(landing).isGreaterThan(1)
+
+            // Back to the same start, now with a heading where the page lands.
+            runOnIdle { items[landing] = heading(landing) }
+            pressWith(Key.CtrlLeft, Key.MoveHome)
+            assertThat(state.selectedRow()).isEqualTo(0)
+            assertThat(verticalState.firstVisibleItemIndex to verticalState.firstVisibleItemScrollOffset)
+                .isEqualTo(0 to 0)
+
+            press(Key.PageDown)
+
+            assertThat(state.selectedRow()).isEqualTo(landing + 1)
+        }
+
+    @Test
+    fun pageDownOntoATrailingFullWidthRowStaysOnTheLastRowWithCells() =
+        desktopOnlyTest {
+            val state = showTable(listOf(data(0), data(1), data(2), heading(3)))
+            selectCell(state, 0)
+
+            press(Key.PageDown)
+
+            assertThat(state.selectedRow()).isEqualTo(2)
+        }
+
+    @Test
+    fun pageUpOntoALeadingFullWidthRowLandsOnTheFirstRowWithCells() =
+        desktopOnlyTest {
+            val state = showTable(listOf(heading(0), data(1), data(2), data(3)))
+            selectCell(state, 3)
+
+            press(Key.PageUp)
+
+            assertThat(state.selectedRow()).isEqualTo(1)
+        }
+
+    @Test
+    fun arrowDownOnTheLastRowWithCellsBeforeATrailingFullWidthRowStaysPut() =
+        desktopOnlyTest {
+            val state = showTable(listOf(data(0), data(1), heading(2)))
+            selectCell(state, 1)
+
+            press(Key.DirectionDown)
+
+            assertThat(state.selectedRow()).isEqualTo(1)
+        }
+
+    @Test
+    fun ctrlArrowUpBelowOnlyFullWidthRowsStaysInTheBody() =
+        desktopOnlyTest {
+            val state = showTable(listOf(heading(0), heading(1), data(2)))
+            selectCell(state, 2)
+
+            // Ctrl+↑ jumps within the body and never leaves for the header, as on row 0.
+            pressWith(Key.CtrlLeft, Key.DirectionUp)
+
+            assertThat(state.selectedRow()).isEqualTo(2)
+            assertThat(state().isFocused).isTrue()
+            assertThat(state().isHeaderFocused).isFalse()
+        }
+
+    @Test
+    fun homeAndEndKeepTheRowNextToAFullWidthRow() =
+        desktopOnlyTest {
+            val state = showTable(listOf(data(0), heading(1), data(2)))
+            selectCell(state, 2, column = "flag")
+
+            press(Key.MoveHome)
+            assertThat(state.selectedCell()).isEqualTo(2 to "name")
+
+            press(Key.MoveEnd)
+            assertThat(state.selectedCell()).isEqualTo(2 to "flag")
+        }
+
+    @Test
+    fun leavingTheCompositionResetsTheRowPredicateOfAHoistedState() =
+        desktopOnlyTest {
+            var shown by mutableStateOf(true)
+            val state = showTable(listOf(data(0), heading(1)), shown = { shown })
+            assertThat(runOnIdle { state().rowHasCells(1) }).isFalse()
+
+            shown = false
+            waitForIdle()
+
+            assertThat(runOnIdle { state().rowHasCells(1) }).isTrue()
         }
 }

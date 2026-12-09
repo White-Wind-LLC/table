@@ -311,9 +311,9 @@ private fun <C> TableState<C>.moveSelectionTo(
 
 /**
  * Clamps [row] into range and moves both the selected cell and the focused row to [column] of the
- * nearest row with cells ([TableState.rowHasCells]): first in the direction of travel from [from]
- * (the row the selection leaves, null for none), then the other way. With no row with cells the
- * selection stays where it was.
+ * nearest row with cells ([TableState.rowHasCells]): first in the direction of travel from [from],
+ * then the other way. [from] is the row the selection leaves; null (entering from the header, or no
+ * cell selected yet) counts as a move down. With no row with cells the selection stays where it was.
  */
 internal fun <C> TableState<C>.moveSelectionTo(
     row: Int,
