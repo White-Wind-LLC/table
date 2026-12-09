@@ -1,8 +1,8 @@
 [versions]
 # --- Project metadata ---
-version-name = "3.11.0"
-version-date = "03.12.2026"
-android-version-code = "66"
+version-name = "3.12.0"
+version-date = "09.12.2026"
+android-version-code = "67"
 
 # --- Android SDK & AGP ---
 android-compileSdk = "37"

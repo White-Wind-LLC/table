@@ -148,6 +148,8 @@ internal val DefaultRowKey: (Any?, Int) -> Any = { _, index -> index }
  * @param columnMenu shapes the column header menu; receives the default sections per column
  * @param shape surface shape of the table
  * @param border outer border stroke; `null` uses theme default, [TableDefaults.NoBorder] disables border
+ * @param fullWidthRows items drawn across the viewport with their own content instead of cells;
+ * hold the instance in `remember` — see [FullWidthRows]
  * @param embedded When `true`, the table renders at its full intrinsic height with no internal
  * vertical scrolling — every row is laid out at once. Use this when embedding the table inside an
  * already-scrollable container (e.g. a row of another table). When `false` (default), the table
@@ -195,6 +197,7 @@ public fun <T : Any, C, E> EditableTable(
     shape: Shape = MaterialTheme.shapes.extraSmall,
     border: BorderStroke? = null,
     rowEmbedded: (@Composable (rowIndex: Int, item: T) -> Unit)? = null,
+    fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
     /** Callback when row editing starts. Receives non-null item and row index. */
     onRowEditStart: ((item: T, rowIndex: Int) -> Unit)? = null,
@@ -259,12 +262,18 @@ public fun <T : Any, C, E> EditableTable(
 
     RegisterEditCallbacks(state, effectiveItemAt, onRowEditStart, onRowEditComplete, onEditCancel)
 
+    // Read only for this table's items, which are T, so erasing T is safe.
+    @Suppress("UNCHECKED_CAST")
+    val erasedFullWidthRows = fullWidthRows as FullWidthRows<Any>?
+    KeepRowHasCellsCurrent(state, effectiveItemAt, fullWidthRows)
+
     CompositionLocalProvider(
         LocalTableState provides state,
         LocalStringProvider provides strings,
         LocalColumnMenuBuilder provides columnMenu.erased(),
         LocalTableTypography provides typography,
         LocalTableColors provides resolvedColors,
+        LocalFullWidthRows provides erasedFullWidthRows,
     ) {
         EnsureSelectedCellVisibleEffect(
             visibleColumns = visibleColumns,
@@ -487,6 +496,8 @@ public fun <T : Any, C, E> EditableTable(
  * @param columnMenu shapes the column header menu; receives the default sections per column
  * @param shape surface shape of the table
  * @param border outer border stroke; `null` uses theme default, [TableDefaults.NoBorder] disables border
+ * @param fullWidthRows items drawn across the viewport with their own content instead of cells;
+ * hold the instance in `remember` — see [FullWidthRows]
  * @param embedded When `true`, the table renders at its full intrinsic height with no internal
  * vertical scrolling — every row is laid out at once. Use this when embedding the table inside an
  * already-scrollable container (e.g. a row of another table). When `false` (default), the table
@@ -533,6 +544,7 @@ public fun <T : Any, C> Table(
     shape: Shape = MaterialTheme.shapes.extraSmall,
     border: BorderStroke? = null,
     rowEmbedded: (@Composable (rowIndex: Int, item: T) -> Unit)? = null,
+    fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
 ) {
     EditableTable(
@@ -564,6 +576,7 @@ public fun <T : Any, C> Table(
         shape = shape,
         border = border,
         rowEmbedded = rowEmbedded,
+        fullWidthRows = fullWidthRows,
         embedded = embedded,
         onRowEditStart = null,
         onRowEditComplete = null,
@@ -614,6 +627,8 @@ public fun <T : Any, C> Table(
  * @param columnMenu shapes the column header menu; receives the default sections per column
  * @param shape surface shape of the table
  * @param border outer border stroke; `null` uses theme default, [TableDefaults.NoBorder] disables border
+ * @param fullWidthRows items drawn across the viewport with their own content instead of cells;
+ * hold the instance in `remember` — see [FullWidthRows]
  * @param embedded When `true`, the table renders at its full intrinsic height with no internal
  * vertical scrolling — every row is laid out at once. Use this when embedding the table inside an
  * already-scrollable container (e.g. a row of another table). When `false` (default), the table
@@ -661,6 +676,7 @@ public fun <T : Any, C, E> Table(
     shape: Shape = MaterialTheme.shapes.extraSmall,
     border: BorderStroke? = null,
     rowEmbedded: (@Composable (rowIndex: Int, item: T) -> Unit)? = null,
+    fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
 ) {
     EditableTable(
@@ -692,6 +708,7 @@ public fun <T : Any, C, E> Table(
         shape = shape,
         border = border,
         rowEmbedded = rowEmbedded,
+        fullWidthRows = fullWidthRows,
         embedded = embedded,
         onRowEditStart = null,
         onRowEditComplete = null,

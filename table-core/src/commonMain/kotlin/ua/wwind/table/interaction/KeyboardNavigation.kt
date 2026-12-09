@@ -64,6 +64,12 @@ internal fun <T : Any, C> Modifier.tableKeyboardNavigation(
                     }
                 }
 
+                // Focus is on a control inside a full-width row: a text field, a button, a menu.
+                // Preview events reach the table first, so leave the keys to that control.
+                state.fullWidthRowFocusOwner != null -> {
+                    false
+                }
+
                 event.isColumnMenuKey() -> {
                     onOpenColumnMenu(state.selection.selectedCell?.column ?: visibleColumns.firstOrNull()?.key)
                     true
@@ -104,10 +110,14 @@ internal fun <C> TableState<C>.handleBubbledBodyKey(
         false
     }
 
-/** A plain ↑ with no selection, or on the first row, leaves the body for the header. */
+/**
+ * A plain ↑ with no selection, or on the first row with cells (no row above it has any), leaves the
+ * body for the header.
+ */
 private fun KeyEvent.exitsToHeader(state: TableState<*>): Boolean {
-    val cell = state.selection.selectedCell
-    return key == Key.DirectionUp && !isCtrlPressed && !isMetaPressed && (cell == null || cell.rowIndex == 0)
+    if (key != Key.DirectionUp || isCtrlPressed || isMetaPressed) return false
+    val row = state.selection.selectedCell?.rowIndex ?: return true
+    return (row - 1 downTo 0).none(state.rowHasCells)
 }
 
 private fun <C> handleEditingKey(
@@ -143,7 +153,7 @@ private fun <C> handleEditingKey(
     }
 
 /**
- * Completes the row edit and moves the selection one row down, keeping the column. A refused
+ * Completes the row edit and moves the selection to the next row with cells, keeping the column. A refused
  * completion keeps the row in edit mode and the selection where it is.
  *
  * The edit field that held focus leaves the composition, so the table takes focus back for the
@@ -159,14 +169,14 @@ private fun <C> commitAndMoveDown(
     val column = state.selection.selectedCell?.column ?: state.editing.column
     if (!state.editing.tryComplete()) return true
     val colKeys = visibleColumns.map { it.key }
-    state.moveSelectionTo(row + 1, colKeys.indexOf(column).coerceAtLeast(0), itemsCount, colKeys)
+    state.moveSelectionTo(row + 1, colKeys.indexOf(column).coerceAtLeast(0), itemsCount, colKeys, from = row)
     focusRequester.requestFocus()
     return true
 }
 
 /**
  * Keys that act on the selected cell rather than move it: Enter and F2 start editing it, Enter opens
- * a row that cannot be edited there, Space toggles the row's selection.
+ * a row that cannot be edited there, Space toggles the row's selection. None acts on a full-width row.
  */
 private fun <T : Any, C> handleCellActionKey(
     event: KeyEvent,
@@ -177,6 +187,8 @@ private fun <T : Any, C> handleCellActionKey(
 ): Boolean {
     if (event.hasModifiers()) return false
     val cell = state.selection.selectedCell ?: return false
+    // A selection left by index on a row that has since become full-width: nothing to edit, open or toggle.
+    if (!state.rowHasCells(cell.rowIndex)) return false
     return when {
         event.isEnter() || event.key == Key.F2 -> activateCell(event, cell, itemAt, state, visibleColumns, onRowClick)
         event.key == Key.Spacebar -> state.toggleRowSelection(cell.rowIndex)
@@ -259,7 +271,7 @@ private fun <T : Any, C> handleNavigationKey(
             pagedRow = { forward -> state.pagedRow(verticalState, cell?.rowIndex ?: 0, forward) },
             layoutDirection = layoutDirection,
         ) ?: return false
-    state.moveSelectionTo(targetRow, targetColIndex, itemsCount, colKeys)
+    state.moveSelectionTo(targetRow, targetColIndex, itemsCount, colKeys, from = cell?.rowIndex)
     return true
 }
 
@@ -291,19 +303,51 @@ private fun navigationTarget(
         else -> null
     }
 
-/** Clamps [row]/[colIndex] into range and moves both the selected cell and the focused row there. */
+/** Clamps [colIndex] into range and moves the selection to that column of [row] — see the overload by column. */
+@Suppress("LongParameterList")
 private fun <C> TableState<C>.moveSelectionTo(
     row: Int,
     colIndex: Int,
     itemsCount: Int,
     colKeys: List<C>,
+    from: Int?,
 ) {
-    val targetRow = row.coerceIn(0, itemsCount.coerceAtLeast(1) - 1)
     val targetColIndex = colIndex.coerceIn(0, (colKeys.size - 1).coerceAtLeast(0))
     val targetColKey = colKeys.getOrNull(targetColIndex) ?: return
-    selection.selectCell(targetRow, targetColKey)
+    moveSelectionTo(row, targetColKey, itemsCount, from)
+}
+
+/**
+ * Clamps [row] into range and moves both the selected cell and the focused row to [column] of the
+ * nearest row with cells ([TableState.rowHasCells]): first in the direction of travel from [from],
+ * then the other way. [from] is the row the selection leaves; null (entering from the header, or no
+ * cell selected yet) counts as a move down. With no row with cells the selection stays where it was.
+ */
+internal fun <C> TableState<C>.moveSelectionTo(
+    row: Int,
+    column: C,
+    itemsCount: Int,
+    from: Int?,
+) {
+    val clamped = row.coerceIn(0, itemsCount.coerceAtLeast(1) - 1)
+    val targetRow =
+        if (itemsCount <= 0) clamped else nearestRowWithCells(clamped, forward = clamped > (from ?: -1), itemsCount)
+    if (targetRow == null) return
+    selection.selectCell(targetRow, column)
     // If selection is enabled, keep selected row in sync with focused row
     selection.focusRow(targetRow)
+}
+
+/** [row] when it has cells, else the nearest row with cells, looked for [forward] first; null when none has. */
+private fun TableState<*>.nearestRowWithCells(
+    row: Int,
+    forward: Boolean,
+    itemsCount: Int,
+): Int? {
+    if (rowHasCells(row)) return row
+    val below = (row + 1 until itemsCount).asSequence()
+    val above = (row - 1 downTo 0).asSequence()
+    return (if (forward) below + above else above + below).firstOrNull(rowHasCells)
 }
 
 /**

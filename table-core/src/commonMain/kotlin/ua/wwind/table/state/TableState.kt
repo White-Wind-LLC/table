@@ -118,6 +118,21 @@ public class TableState<C>
         internal var rowUnits: RowUnitIndex by mutableStateOf(RowUnitIndex.identity(0))
 
         /**
+         * Whether the row at an index draws cells, so keyboard selection and editing may land on it;
+         * false for a full-width row. Kept current by the table root after each composition and read
+         * only by key handlers, so a plain field: nothing recomposes when it changes. A row still
+         * loading counts as having cells.
+         */
+        internal var rowHasCells: (row: Int) -> Boolean = { true }
+
+        /**
+         * The full-width row that holds focus, as a token of its composition, or null. While set, the
+         * body's key handler leaves keys to the controls inside that row. Set and cleared by the row
+         * itself, and cleared when it leaves the composition; read only by key handlers, so a plain field.
+         */
+        internal var fullWidthRowFocusOwner: Any? = null
+
+        /**
          * True while a non-null `rowBlocks` declaration is being ignored because [groupBy] is
          * active. The two features describe incompatible structures over the same rows, so the
          * library suppresses blocks instead of rendering both; this flag exists so consumers can

@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -36,6 +39,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.collectionItemInfo
@@ -47,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.collections.immutable.ImmutableList
 import ua.wwind.table.ColumnSpec
+import ua.wwind.table.FullWidthRows
+import ua.wwind.table.LocalFullWidthRows
 import ua.wwind.table.MeasureCellMinWidth
 import ua.wwind.table.TableCellScopeImpl
 import ua.wwind.table.TableItemScope
@@ -66,6 +72,7 @@ import ua.wwind.table.interaction.LocalBubbledBodyKeyHandler
 import ua.wwind.table.interaction.forwardContentKeysToTable
 import ua.wwind.table.interaction.tableRowInteractions
 import ua.wwind.table.physicalLeft
+import ua.wwind.table.sign
 import ua.wwind.table.state.PinnedColumnState
 import ua.wwind.table.state.TableState
 import ua.wwind.table.state.calculatePinnedColumnState
@@ -107,7 +114,11 @@ internal fun <T : Any, C, E> TableRowItem(
     horizontalState: ScrollState,
 ) {
     val dimensions = state.effectiveDimensions
-    val isSelected = state.selection.selectedIndex == index
+    // A placeholder is never asked: the app's predicate takes a loaded item.
+    val fullWidthRows = LocalFullWidthRows.current
+    val fullWidth = item?.let { loaded -> fullWidthRows?.takeIf { it.isFullWidth(loaded) } }
+    // A full-width row cannot be selected, so it never looks selected either.
+    val isSelected = fullWidth == null && state.selection.selectedIndex == index
     val isDynamicRowHeight = state.settings.rowHeightMode == RowHeightMode.Dynamic
     val settings = state.settings
 
@@ -143,7 +154,21 @@ internal fun <T : Any, C, E> TableRowItem(
 
     val tonalElevation = rowStyle?.elevation?.takeUnless { it == Dp.Unspecified } ?: 0.dp
 
+    val layoutDirection = LocalLayoutDirection.current
+
     Surface(
+        // A full-width row keeps still against the horizontal scroll, like an inline group header. The
+        // shift goes on the Surface: it clips to its shape, so shifting the content alone would cut it off.
+        // Surface passes a minimum width down, and the prefetcher measures at a fixed table width, so the
+        // row lets go of it to keep its own width — the viewport's — and the height that width gives.
+        modifier =
+            if (fullWidth != null) {
+                Modifier
+                    .wrapContentWidth(align = Alignment.Start)
+                    .graphicsLayer { translationX = layoutDirection.sign(horizontalState.value.toFloat()) }
+            } else {
+                Modifier
+            },
         color = finalRowColor,
         contentColor = finalRowContentColor,
         shape = rowStyle?.shape ?: RectangleShape,
@@ -183,7 +208,18 @@ internal fun <T : Any, C, E> TableRowItem(
                 Modifier
             }
 
-        if (item != null) {
+        if (item != null && fullWidth != null) {
+            FullWidthRow(
+                fullWidthRows = fullWidth,
+                item = item,
+                index = index,
+                columnCount = visibleColumns.size,
+                state = state,
+                minHeight = dimensions.rowHeight,
+                horizontalState = horizontalState,
+                modifier = rowStyle?.modifier ?: Modifier,
+            )
+        } else if (item != null) {
             Column {
                 Column(modifier = Modifier.width(state.tableWidth).then(indicatorModifier)) {
                     RenderTableRowItem(
@@ -405,6 +441,61 @@ private fun <C, T : Any, E> RenderTableRowItem(
                 }
             }
         }
+    }
+}
+
+/**
+ * Draws [item] with the app's full-width content instead of cells: as wide as the viewport, at least
+ * [minHeight] tall and growing with the content. No row click, selection or `rowEmbedded`: the
+ * content handles its own input. The height is reported like any row's.
+ *
+ * For screen readers it is one row spanning all [columnCount] columns, so the body's row count and
+ * the row positions around it stay right; the content's own nodes sit inside it.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun <T : Any, C> FullWidthRow(
+    fullWidthRows: FullWidthRows<Any>,
+    item: T,
+    index: Int,
+    columnCount: Int,
+    state: TableState<C>,
+    minHeight: Dp,
+    horizontalState: ScrollState,
+    modifier: Modifier = Modifier,
+) {
+    // The viewport is 0 until the horizontal scroll has measured once; the table's width stands in
+    // for that frame rather than a zero width that would wrap the content into a very tall row.
+    val density = LocalDensity.current
+    val viewportPx = horizontalState.viewportSize
+    val viewportWidth = if (viewportPx > 0) with(density) { viewportPx.toDp() } else state.tableWidth
+    // While focus is inside this row the table leaves keys to its controls. A token, not the index,
+    // marks the row: the index shifts while it holds focus when rows are added or removed above it.
+    // Losing focus clears the mark; leaving the composition clears it too, in case no focus event
+    // comes with the removal.
+    val focusToken = remember { Any() }
+    DisposableEffect(state) {
+        onDispose { if (state.fullWidthRowFocusOwner === focusToken) state.fullWidthRowFocusOwner = null }
+    }
+    Box(
+        modifier =
+            Modifier
+                .width(viewportWidth)
+                .heightIn(min = minHeight)
+                .then(modifier)
+                .onGloballyPositioned { coordinates -> state.updateRowHeight(index, coordinates.size.height) }
+                .onFocusChanged { focus ->
+                    if (focus.hasFocus) {
+                        state.fullWidthRowFocusOwner = focusToken
+                    } else if (state.fullWidthRowFocusOwner === focusToken) {
+                        state.fullWidthRowFocusOwner = null
+                    }
+                }.semantics {
+                    collectionItemInfo =
+                        CollectionItemInfo(rowIndex = index, rowSpan = 1, columnIndex = 0, columnSpan = columnCount)
+                },
+    ) {
+        fullWidthRows.content(index, item)
     }
 }
 
