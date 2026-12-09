@@ -58,6 +58,7 @@ nav:
       - Cell editing: guides/cell-editing.md
       - Data grouping: guides/grouping.md
       - Row blocks: guides/row-blocks.md
+      - Full-width rows: guides/full-width-rows.md
       - Row reordering: guides/row-reordering.md
       - Footer row: guides/footer.md
       - Filters: guides/filters.md

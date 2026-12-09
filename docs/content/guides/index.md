@@ -13,6 +13,8 @@ Task-oriented walkthroughs of the table's features. For the parameter-by-paramet
 - **[Data grouping](grouping.md)** — group by any column, with sticky and customizable group headers.
 - **[Row blocks](row-blocks.md)** — adjacent rows that render and drag as one unit, with a header
   band, within-block reorder and key-based commit events.
+- **[Full-width rows](full-width-rows.md)** — draw chosen items as one viewport-wide row with your own
+  content, such as a collapsible tree heading.
 - **[Row reordering](row-reordering.md)** — drag rows to new positions with `onRowMove` and
   `draggableHandle()`.
 - **[Embedded tables](embedded.md)** — render at full intrinsic height inside an already-scrollable

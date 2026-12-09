@@ -151,6 +151,9 @@ column(PersonField.Name, valueOf = { it.name }) {
       table's default `shape` is `MaterialTheme.shapes.extraSmall`.
     - `TableTypography`: via `TableDefaults.typography(...)` — header `titleSmall`, body `bodyMedium`, footer
       `labelLarge`, group header `titleSmall`; a cell style's `textStyle` merges over the body style.
+- **Full-width rows**: `fullWidthRows = FullWidthRows(isFullWidth, content)` draws chosen items as one row as wide as
+  the viewport with your own content, instead of cells — see [Full-width rows](../guides/full-width-rows.md). Hold
+  it in `remember`; the row takes no selection, click or `rowEmbedded`, and keyboard navigation skips it.
 - **Row blocks**: `rowBlocks = RowBlocks(blockOf, onCommit, blockHeader, onRowReorderWithinBlock)` makes adjacent
   rows sharing a non-null `blockOf` id render and drag as one unit — see
   [Row blocks](../guides/row-blocks.md).
