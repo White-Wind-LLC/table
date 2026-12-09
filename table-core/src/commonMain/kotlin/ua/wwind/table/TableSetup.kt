@@ -3,6 +3,7 @@ package ua.wwind.table
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -158,6 +159,27 @@ internal fun <T : Any, C> RegisterEditCallbacks(
             onComplete = onRowEditComplete,
             onCancel = onCancelEdit,
         )
+    }
+}
+
+/**
+ * Hands [state] the "row has cells" predicate keyboard selection and editing go by: a row of
+ * [fullWidthRows] has none. Key handlers ask it outside composition, so it is set once the
+ * composition applies, from this composition's [itemAt] (the rendered order).
+ */
+@Composable
+internal fun <T : Any> KeepRowHasCellsCurrent(
+    state: TableState<*>,
+    itemAt: (Int) -> T?,
+    fullWidthRows: FullWidthRows<T>?,
+) {
+    SideEffect {
+        state.rowHasCells =
+            if (fullWidthRows == null) {
+                { true }
+            } else {
+                { row -> itemAt(row)?.let { !fullWidthRows.isFullWidth(it) } ?: true }
+            }
     }
 }
 

@@ -73,8 +73,8 @@ internal fun <C> TableState<C>.openColumnMenuFromBody(column: C?) {
 }
 
 /**
- * ↓ from the header: focus the body. With a cell already selected, the selection moves to row 0 of
- * the focused header column; otherwise only focus moves.
+ * ↓ from the header: focus the body. With a cell already selected, the selection moves to the first
+ * row with cells, in the focused header column; otherwise only focus moves.
  */
 internal fun <C> TableState<C>.enterBodyFromHeader(
     itemsCount: Int,
@@ -82,8 +82,7 @@ internal fun <C> TableState<C>.enterBodyFromHeader(
 ) {
     val column = focusedHeaderColumn
     if (column != null && itemsCount > 0 && selection.selectedCell != null) {
-        selection.selectCell(0, column)
-        selection.focusRow(0)
+        moveSelectionTo(row = 0, column = column, itemsCount = itemsCount, from = null)
     }
     bodyFocusRequester.requestFocus()
 }

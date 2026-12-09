@@ -265,6 +265,7 @@ public fun <T : Any, C, E> EditableTable(
     // Read only for this table's items, which are T, so erasing T is safe.
     @Suppress("UNCHECKED_CAST")
     val erasedFullWidthRows = fullWidthRows as FullWidthRows<Any>?
+    KeepRowHasCellsCurrent(state, effectiveItemAt, fullWidthRows)
 
     CompositionLocalProvider(
         LocalTableState provides state,
