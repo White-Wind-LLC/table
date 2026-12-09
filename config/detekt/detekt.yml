@@ -82,6 +82,8 @@ Compose:
       - LocalFilterChipColors
       # Internal: a filter panel's session, read by the state holders of the forms inside it.
       - LocalFilterPanelSession
+      # Internal: the table's full-width rows, read by the row renderer instead of threading a parameter.
+      - LocalFullWidthRows
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:

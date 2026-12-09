@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.collectionItemInfo
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.collections.immutable.ImmutableList
 import ua.wwind.table.ColumnSpec
+import ua.wwind.table.FullWidthRows
+import ua.wwind.table.LocalFullWidthRows
 import ua.wwind.table.MeasureCellMinWidth
 import ua.wwind.table.TableCellScopeImpl
 import ua.wwind.table.TableItemScope
@@ -66,6 +69,7 @@ import ua.wwind.table.interaction.LocalBubbledBodyKeyHandler
 import ua.wwind.table.interaction.forwardContentKeysToTable
 import ua.wwind.table.interaction.tableRowInteractions
 import ua.wwind.table.physicalLeft
+import ua.wwind.table.sign
 import ua.wwind.table.state.PinnedColumnState
 import ua.wwind.table.state.TableState
 import ua.wwind.table.state.calculatePinnedColumnState
@@ -143,7 +147,20 @@ internal fun <T : Any, C, E> TableRowItem(
 
     val tonalElevation = rowStyle?.elevation?.takeUnless { it == Dp.Unspecified } ?: 0.dp
 
+    val fullWidthRows = LocalFullWidthRows.current
+    // A placeholder is never asked: the app's predicate takes a loaded item.
+    val isFullWidth = item != null && fullWidthRows?.isFullWidth(item) == true
+    val layoutDirection = LocalLayoutDirection.current
+
     Surface(
+        // A full-width row keeps still against the horizontal scroll, like an inline group header. The
+        // shift goes on the Surface: it clips to its shape, so shifting the content alone would cut it off.
+        modifier =
+            if (isFullWidth) {
+                Modifier.graphicsLayer { translationX = layoutDirection.sign(horizontalState.value.toFloat()) }
+            } else {
+                Modifier
+            },
         color = finalRowColor,
         contentColor = finalRowContentColor,
         shape = rowStyle?.shape ?: RectangleShape,
@@ -183,7 +200,17 @@ internal fun <T : Any, C, E> TableRowItem(
                 Modifier
             }
 
-        if (item != null) {
+        if (item != null && fullWidthRows != null && isFullWidth) {
+            FullWidthRow(
+                fullWidthRows = fullWidthRows,
+                item = item,
+                index = index,
+                state = state,
+                minHeight = dimensions.rowHeight,
+                horizontalState = horizontalState,
+                modifier = rowStyle?.modifier ?: Modifier,
+            )
+        } else if (item != null) {
             Column {
                 Column(modifier = Modifier.width(state.tableWidth).then(indicatorModifier)) {
                     RenderTableRowItem(
@@ -405,6 +432,35 @@ private fun <C, T : Any, E> RenderTableRowItem(
                 }
             }
         }
+    }
+}
+
+/**
+ * Draws [item] with the app's full-width content instead of cells: as wide as the viewport, at least
+ * [minHeight] tall and growing with the content. No row click, selection or `rowEmbedded`: the
+ * content handles its own input. The height is reported like any row's.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun <T : Any, C> FullWidthRow(
+    fullWidthRows: FullWidthRows<Any>,
+    item: T,
+    index: Int,
+    state: TableState<C>,
+    minHeight: Dp,
+    horizontalState: ScrollState,
+    modifier: Modifier = Modifier,
+) {
+    val viewportWidth = with(LocalDensity.current) { horizontalState.viewportSize.toDp() }
+    Box(
+        modifier =
+            Modifier
+                .width(viewportWidth)
+                .heightIn(min = minHeight)
+                .then(modifier)
+                .onGloballyPositioned { coordinates -> state.updateRowHeight(index, coordinates.size.height) },
+    ) {
+        fullWidthRows.content(index, item)
     }
 }
 

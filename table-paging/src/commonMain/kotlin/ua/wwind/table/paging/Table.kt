@@ -20,6 +20,7 @@ import kotlinx.collections.immutable.ImmutableList
 import ua.wwind.paging.core.PagingData
 import ua.wwind.paging.core.getOrNull
 import ua.wwind.table.ColumnSpec
+import ua.wwind.table.FullWidthRows
 import ua.wwind.table.RowBlocks
 import ua.wwind.table.Table
 import ua.wwind.table.TableEmptyScope
@@ -139,6 +140,8 @@ private fun <T : Any> rememberPagedRowKeyAt(
  * @param columnMenu shapes the column header menu; receives the default sections per column
  * @param shape surface shape of the table
  * @param border outer border stroke; `null` uses theme default, [TableDefaults.NoBorder] disables border
+ * @param fullWidthRows items drawn across the viewport with their own content instead of cells;
+ * hold the instance in `remember` — see [FullWidthRows]
  */
 @Composable
 @Suppress("LongParameterList", "ktlint:standard:function-naming")
@@ -170,6 +173,7 @@ public fun <T : Any, C, E> Table(
     columnMenu: ColumnMenuBuilder<C> = ColumnMenuDefaults.builder(),
     shape: Shape = RoundedCornerShape(4.dp),
     border: BorderStroke? = null,
+    fullWidthRows: FullWidthRows<T>? = null,
 ) {
     WarnOnDefaultRowKeyWithBlocks(rowBlocks, rowKey)
     val itemsCount = remember(items) { items?.data?.size ?: 0 }
@@ -204,6 +208,7 @@ public fun <T : Any, C, E> Table(
         columnMenu = columnMenu,
         shape = shape,
         border = border,
+        fullWidthRows = fullWidthRows,
     )
 }
 
@@ -257,6 +262,8 @@ public fun <T : Any, C, E> Table(
  * @param columnMenu shapes the column header menu; receives the default sections per column
  * @param shape surface shape of the table
  * @param border outer border stroke; `null` uses theme default, [TableDefaults.NoBorder] disables border
+ * @param fullWidthRows items drawn across the viewport with their own content instead of cells;
+ * hold the instance in `remember` — see [FullWidthRows]
  */
 @Composable
 @Suppress("LongParameterList", "ktlint:standard:function-naming")
@@ -287,6 +294,7 @@ public fun <T : Any, C> Table(
     columnMenu: ColumnMenuBuilder<C> = ColumnMenuDefaults.builder(),
     shape: Shape = RoundedCornerShape(4.dp),
     border: BorderStroke? = null,
+    fullWidthRows: FullWidthRows<T>? = null,
 ) {
     WarnOnDefaultRowKeyWithBlocks(rowBlocks, rowKey)
     val itemsCount = remember(items) { items?.data?.size ?: 0 }
@@ -320,5 +328,6 @@ public fun <T : Any, C> Table(
         columnMenu = columnMenu,
         shape = shape,
         border = border,
+        fullWidthRows = fullWidthRows,
     )
 }
