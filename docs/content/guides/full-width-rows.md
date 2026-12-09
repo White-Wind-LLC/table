@@ -31,12 +31,20 @@ The items are a flat list of nodes. The table has no notion of a tree: you flatt
 the children of a collapsed section.
 
 ```kotlin
-data class Person(val name: String)
+data class Person(val id: String, val name: String)
 data class Section(val id: String, val title: String, val people: List<Person>, val children: List<Section>)
 
 sealed interface Node {
-    data class Heading(val id: String, val title: String, val depth: Int, val expanded: Boolean) : Node
-    data class Item(val person: Person, val depth: Int) : Node
+    /** Stable across expand and collapse, unlike the node's position. */
+    val key: String
+
+    data class Heading(val id: String, val title: String, val depth: Int, val expanded: Boolean) : Node {
+        override val key: String get() = "section:$id"
+    }
+
+    data class Item(val person: Person, val depth: Int) : Node {
+        override val key: String get() = "person:${person.id}"
+    }
 }
 
 fun flatten(sections: List<Section>, collapsed: Set<String>): List<Node> = buildList {
@@ -55,7 +63,8 @@ enum class NodeColumn { Name }
 ```
 
 Draw the headings as full-width rows, and indent by depth both in the heading content and in the first
-column's cell, so the two line up:
+column's cell, so the two line up. Every toggle shifts the positions of the rows below it, so give the
+table a `rowKey` that follows the node, not its index:
 
 ```kotlin
 @Composable
@@ -82,19 +91,27 @@ fun SectionTree(sections: List<Section>) {
         FullWidthRows<Node>(
             isFullWidth = { it is Node.Heading },
             content = { _, node ->
-                val heading = node as Node.Heading
+                val section = node as Node.Heading
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = if (section.expanded) "Collapse" else "Expand",
+                        ) {
                             collapsed =
-                                if (heading.id in collapsed) collapsed - heading.id else collapsed + heading.id
+                                if (section.id in collapsed) collapsed - section.id else collapsed + section.id
                         }
-                        .padding(start = (heading.depth * 16).dp),
+                        .semantics {
+                            heading()
+                            stateDescription = if (section.expanded) "Expanded" else "Collapsed"
+                        }
+                        .padding(start = (section.depth * 16).dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (heading.expanded) "\u25BE " else "\u25B8 ")
-                    Text(heading.title)
+                    // The state is announced above; the glyph only draws it.
+                    Text(if (section.expanded) "\u25BE " else "\u25B8 ", Modifier.clearAndSetSemantics {})
+                    Text(section.title)
                 }
             },
         )
@@ -105,6 +122,7 @@ fun SectionTree(sections: List<Section>) {
         itemAt = { nodes.getOrNull(it) },
         state = state,
         columns = columns,
+        rowKey = { node, index -> node?.key ?: index },
         fullWidthRows = fullWidthRows,
     )
 }
@@ -125,6 +143,8 @@ fun SectionTree(sections: List<Section>) {
 - A full-width row is never drawn as selected, and the table attaches no row click, long click or
   context menu to it. `content` handles its own input.
 - `rowEmbedded` is not drawn for it.
+- "Check all" in `SelectionMode.Multiple` checks every row, full-width rows included: filter
+  `state.selection.checkedIndices` with your own predicate, e.g. `isFullWidth` of the item at each index.
 
 **Accessibility**
 
@@ -136,6 +156,8 @@ fun SectionTree(sections: List<Section>) {
 - Arrow keys, `PageUp`/`PageDown`, `Home`/`End` and "commit and move down" in an `EditableTable` skip
   full-width rows: they land on rows with cells.
 - `↑` from the first row with cells goes to the header when only full-width rows are above it.
+- While focus is inside a full-width row, on a text field or a button of `content`, its keys go to
+  that control: the table neither moves the selection nor starts an edit until focus leaves the row.
 
 ## Combining with other features
 

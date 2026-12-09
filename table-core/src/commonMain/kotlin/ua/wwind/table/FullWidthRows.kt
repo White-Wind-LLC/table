@@ -14,8 +14,8 @@ import androidx.compose.runtime.compositionLocalOf
  * placeholder (an item still null) is never asked. The row is at least `TableDimensions.rowHeight`
  * tall and grows with its content. The table attaches no click, long click, context menu or
  * selection to it, and draws no `rowEmbedded` under it: [content] handles its own input. The
- * full-width rows guide (`docs/content/guides/full-width-rows.md`) shows a tree built this way and
- * how it combines with grouping and row blocks.
+ * full-width rows guide (https://white-wind-llc.github.io/table/guides/full-width-rows/) shows a tree
+ * built this way and how it combines with grouping and row blocks.
  *
  * Hold the instance in `remember`: it compares by identity, so a fresh instance per recomposition
  * stops the table from skipping.

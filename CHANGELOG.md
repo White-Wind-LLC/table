@@ -4,12 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ### 3.12.0 — 2026-12-09
 
-Full-width rows, and the table's text fields run on Compose's state-based text field. Source compatible; recompile
-libraries that call these text fields.
+Full-width rows, and the table's text fields run on Compose's state-based text field. Source compatible for calls
+that name their arguments; recompile libraries that call these text fields or the table functions.
 
 - Added: `FullWidthRows` and the `fullWidthRows` parameter on `Table`, `EditableTable` and the paged `Table`: chosen
   items draw with your own content as one row as wide as the viewport, e.g. a collapsible tree heading. Selection,
-  row click and `rowEmbedded` skip it, and keyboard navigation passes over it. See the full-width rows guide.
+  row click and `rowEmbedded` skip it, keyboard navigation passes over it, and the controls inside it get their own
+  keys. "Check all" in `SelectionMode.Multiple` still checks it. See the full-width rows guide.
+- Changed: `fullWidthRows` sits before `embedded` in `Table` and `EditableTable`, and before the edit callbacks in
+  `EditableTable`. A call passing those by position must name them; the JVM signatures of both `Table` overloads,
+  `EditableTable` and both paged `Table` overloads changed, so recompile against this version.
 - Added: `outputTransformation: OutputTransformation?` on `TableTextField`, `TableCellTextField` and
   `TableCellTextFieldWithTooltipError`. It changes how the text is shown and leaves `value` as is.
 - Deprecated: the overloads with `visualTransformation`, because Compose 1.13.0 deprecated `VisualTransformation`. Pass
