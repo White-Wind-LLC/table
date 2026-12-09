@@ -18,6 +18,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -467,6 +469,14 @@ private fun <T : Any, C> FullWidthRow(
     val density = LocalDensity.current
     val viewportPx = horizontalState.viewportSize
     val viewportWidth = if (viewportPx > 0) with(density) { viewportPx.toDp() } else state.tableWidth
+    // While focus is inside this row the table leaves keys to its controls. A token, not the index,
+    // marks the row: the index shifts while it holds focus when rows are added or removed above it.
+    // Losing focus clears the mark; leaving the composition clears it too, in case no focus event
+    // comes with the removal.
+    val focusToken = remember { Any() }
+    DisposableEffect(state) {
+        onDispose { if (state.fullWidthRowFocusOwner === focusToken) state.fullWidthRowFocusOwner = null }
+    }
     Box(
         modifier =
             Modifier
@@ -474,7 +484,13 @@ private fun <T : Any, C> FullWidthRow(
                 .heightIn(min = minHeight)
                 .then(modifier)
                 .onGloballyPositioned { coordinates -> state.updateRowHeight(index, coordinates.size.height) }
-                .semantics {
+                .onFocusChanged { focus ->
+                    if (focus.hasFocus) {
+                        state.fullWidthRowFocusOwner = focusToken
+                    } else if (state.fullWidthRowFocusOwner === focusToken) {
+                        state.fullWidthRowFocusOwner = null
+                    }
+                }.semantics {
                     collectionItemInfo =
                         CollectionItemInfo(rowIndex = index, rowSpan = 1, columnIndex = 0, columnSpan = columnCount)
                 },

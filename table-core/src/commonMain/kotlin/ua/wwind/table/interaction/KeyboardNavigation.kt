@@ -64,6 +64,12 @@ internal fun <T : Any, C> Modifier.tableKeyboardNavigation(
                     }
                 }
 
+                // Focus is on a control inside a full-width row: a text field, a button, a menu.
+                // Preview events reach the table first, so leave the keys to that control.
+                state.fullWidthRowFocusOwner != null -> {
+                    false
+                }
+
                 event.isColumnMenuKey() -> {
                     onOpenColumnMenu(state.selection.selectedCell?.column ?: visibleColumns.firstOrNull()?.key)
                     true
@@ -170,7 +176,7 @@ private fun <C> commitAndMoveDown(
 
 /**
  * Keys that act on the selected cell rather than move it: Enter and F2 start editing it, Enter opens
- * a row that cannot be edited there, Space toggles the row's selection.
+ * a row that cannot be edited there, Space toggles the row's selection. None acts on a full-width row.
  */
 private fun <T : Any, C> handleCellActionKey(
     event: KeyEvent,
@@ -181,6 +187,8 @@ private fun <T : Any, C> handleCellActionKey(
 ): Boolean {
     if (event.hasModifiers()) return false
     val cell = state.selection.selectedCell ?: return false
+    // A selection left by index on a row that has since become full-width: nothing to edit, open or toggle.
+    if (!state.rowHasCells(cell.rowIndex)) return false
     return when {
         event.isEnter() || event.key == Key.F2 -> activateCell(event, cell, itemAt, state, visibleColumns, onRowClick)
         event.key == Key.Spacebar -> state.toggleRowSelection(cell.rowIndex)

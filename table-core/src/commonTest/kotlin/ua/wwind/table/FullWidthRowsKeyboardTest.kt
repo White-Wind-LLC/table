@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -28,11 +35,14 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlinx.collections.immutable.persistentListOf
@@ -91,6 +101,8 @@ class FullWidthRowsKeyboardTest {
         items: List<KeyRow>,
         verticalState: LazyListState? = null,
         shown: () -> Boolean = { true },
+        onRowClick: ((KeyRow) -> Unit)? = null,
+        headingContent: @Composable (rowIndex: Int, item: KeyRow) -> Unit = { _, item -> Text("heading ${item.id}") },
     ): () -> TableState<String> {
         lateinit var state: TableState<String>
         val before = FocusRequester()
@@ -104,7 +116,7 @@ class FullWidthRowsKeyboardTest {
                 remember {
                     FullWidthRows<KeyRow>(
                         isFullWidth = { it.heading },
-                        content = { _, item -> Text("heading ${item.id}") },
+                        content = { rowIndex, item -> headingContent(rowIndex, item) },
                     )
                 }
             Column {
@@ -118,6 +130,7 @@ class FullWidthRowsKeyboardTest {
                             columns = columns,
                             tableData = Unit,
                             verticalState = verticalState ?: rememberLazyListState(),
+                            onRowClick = onRowClick,
                             fullWidthRows = fullWidthRows,
                         )
                     }
@@ -371,5 +384,182 @@ class FullWidthRowsKeyboardTest {
             waitForIdle()
 
             assertThat(runOnIdle { state().rowHasCells(1) }).isTrue()
+        }
+
+    /**
+     * A heading holding a text field, "ab" with the caret at the end; the field's value is in [value],
+     * and the keys that reached it, pressed down, in [keysReceived].
+     */
+    private class HeadingField {
+        var value by mutableStateOf(TextFieldValue("ab", TextRange(2)))
+        val keysReceived = mutableListOf<Key>()
+        val focus = FocusRequester()
+        val content: @Composable (Int, KeyRow) -> Unit = { _, _ ->
+            BasicTextField(
+                value = value,
+                onValueChange = { value = it },
+                singleLine = true,
+                modifier =
+                    Modifier
+                        .focusRequester(focus)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) keysReceived += event.key
+                            false
+                        }.testTag("heading-field"),
+            )
+        }
+    }
+
+    @Test
+    fun keysTypedIntoATextFieldInAFullWidthRowStayInTheField() =
+        desktopOnlyTest {
+            val field = HeadingField()
+            val state = showTable(listOf(data(0), heading(1), data(2)), headingContent = field.content)
+            selectCell(state, 0)
+            runOnIdle { field.focus.requestFocus() }
+            waitForIdle()
+            onNodeWithTag("heading-field").assertIsFocused()
+
+            press(Key.DirectionLeft)
+            assertThat(field.value.selection).isEqualTo(TextRange(1))
+            press(Key.DirectionRight)
+            assertThat(field.value.selection).isEqualTo(TextRange(2))
+            press(Key.MoveHome)
+            assertThat(field.value.selection).isEqualTo(TextRange(0))
+            press(Key.Backspace)
+            press(Key.Delete)
+            assertThat(field.value.text).isEqualTo("b")
+            // The test input sends no typed character, so Space shows only as a key that reached the field.
+            press(Key.Spacebar)
+            press(Key.DirectionDown)
+            press(Key.DirectionUp)
+
+            assertThat(field.keysReceived).isEqualTo(
+                listOf(
+                    Key.DirectionLeft,
+                    Key.DirectionRight,
+                    Key.MoveHome,
+                    Key.Backspace,
+                    Key.Delete,
+                    Key.Spacebar,
+                    Key.DirectionDown,
+                    Key.DirectionUp,
+                ),
+            )
+            onNodeWithTag("heading-field").assertIsFocused()
+            assertThat(state().isHeaderFocused).isFalse()
+            assertThat(state.selectedCell()).isEqualTo(0 to "flag")
+            assertThat(state().selection.selectedIndex).isEqualTo(0)
+        }
+
+    @Test
+    fun arrowsInAFullWidthRowWithNoSelectionNeitherLeaveItNorSelect() =
+        desktopOnlyTest {
+            val field = HeadingField()
+            val state = showTable(listOf(data(0), heading(1), data(2)), headingContent = field.content)
+            runOnIdle { field.focus.requestFocus() }
+            waitForIdle()
+
+            press(Key.DirectionUp)
+            onNodeWithTag("heading-field").assertIsFocused()
+            assertThat(state().isHeaderFocused).isFalse()
+
+            press(Key.DirectionDown)
+            onNodeWithTag("heading-field").assertIsFocused()
+            assertThat(state().selection.selectedCell).isNull()
+            assertThat(state().selection.selectedIndex).isNull()
+        }
+
+    @Test
+    fun spaceAndEnterOnAButtonInAFullWidthRowClickItAndLeaveTheSelectedCellAlone() =
+        desktopOnlyTest {
+            var clicks = 0
+            val buttonFocus = FocusRequester()
+            val state =
+                showTable(
+                    listOf(data(0), heading(1), data(2)),
+                    headingContent = { _, _ ->
+                        Button(
+                            onClick = { clicks++ },
+                            modifier = Modifier.focusRequester(buttonFocus).testTag("heading-button"),
+                        ) { Text("toggle") }
+                    },
+                )
+            selectCell(state, 0)
+            runOnIdle { buttonFocus.requestFocus() }
+            waitForIdle()
+
+            press(Key.Spacebar)
+            assertThat(clicks).isEqualTo(1)
+            press(Key.Enter)
+            assertThat(clicks).isEqualTo(2)
+            press(Key.F2)
+
+            assertThat(state().editing.rowIndex).isNull()
+            assertThat(state().selection.selectedIndex).isEqualTo(0)
+            assertThat(state.selectedCell()).isEqualTo(0 to "flag")
+            onNodeWithTag("heading-button").assertIsFocused()
+        }
+
+    @Test
+    fun aFocusedFullWidthRowLeavingTheCompositionGivesTheKeysBack() =
+        desktopOnlyTest {
+            val field = HeadingField()
+            val items = mutableStateListOf(data(0), heading(1), data(2))
+            val state = showTable(items, headingContent = field.content)
+            selectCell(state, 0)
+            runOnIdle { field.focus.requestFocus() }
+            waitForIdle()
+            assertThat(runOnIdle { state().fullWidthRowFocusOwner }).isNotNull()
+
+            runOnIdle { items.removeAt(1) }
+            waitForIdle()
+
+            assertThat(runOnIdle { state().fullWidthRowFocusOwner }).isNull()
+        }
+
+    @Test
+    fun aTableLeavingTheCompositionWithAFocusedFullWidthRowResetsAHoistedState() =
+        desktopOnlyTest {
+            val field = HeadingField()
+            var shown by mutableStateOf(true)
+            val state = showTable(listOf(data(0), heading(1)), shown = { shown }, headingContent = field.content)
+            runOnIdle { field.focus.requestFocus() }
+            waitForIdle()
+            assertThat(runOnIdle { state().fullWidthRowFocusOwner }).isNotNull()
+
+            shown = false
+            waitForIdle()
+
+            assertThat(runOnIdle { state().fullWidthRowFocusOwner }).isNull()
+        }
+
+    @Test
+    fun aStaleSelectionOnAFullWidthRowNeitherEditsNorOpensNorTogglesIt() =
+        desktopOnlyTest {
+            val clicked = mutableListOf<KeyRow>()
+            val items = mutableStateListOf(data(0), data(1), data(2), data(3))
+            val state = showTable(items, onRowClick = { clicked += it })
+            selectCell(state, 2, column = "flag")
+            // A section above collapses: the selected index now points at a heading.
+            runOnIdle { items[2] = heading(2) }
+            waitForIdle()
+
+            press(Key.F2)
+            assertThat(state().editing.rowIndex).isNull()
+            press(Key.Enter)
+            assertThat(state().editing.rowIndex).isNull()
+            assertThat(state.selectedRow()).isEqualTo(2)
+
+            runOnIdle { state().selection.selectCell(2, "name") }
+            press(Key.Enter)
+            assertThat(clicked).isEqualTo(emptyList<KeyRow>())
+
+            press(Key.Spacebar)
+            assertThat(state().selection.selectedIndex).isEqualTo(2)
+            assertThat(state().editing.rowIndex).isNull()
+
+            press(Key.DirectionDown)
+            assertThat(state.selectedRow()).isEqualTo(3)
         }
 }
