@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-### Unreleased
+### 3.12.0 — 2026-12-09
 
 Full-width rows, and the table's text fields run on Compose's state-based text field. Source compatible; recompile
 libraries that call these text fields.
@@ -14,6 +14,8 @@ libraries that call these text fields.
   `TableCellTextFieldWithTooltipError`. It changes how the text is shown and leaves `value` as is.
 - Deprecated: the overloads with `visualTransformation`, because Compose 1.13.0 deprecated `VisualTransformation`. Pass
   an `OutputTransformation` instead; the overloads will be removed in 4.0.
+
+Compare: [v3.11.0...v3.12.0](https://github.com/White-Wind-LLC/table/compare/v3.11.0...v3.12.0)
 
 ### 3.11.0 — 2026-12-03
 
