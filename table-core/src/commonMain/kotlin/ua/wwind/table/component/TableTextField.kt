@@ -85,6 +85,66 @@ public fun TableTextField(
     contentPadding: PaddingValues = TableTextFieldDefaults.contentPadding(),
     showBorder: Boolean = true,
 ) {
+    TableTextFieldImpl(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        textStyle = textStyle,
+        label = label,
+        placeholder = placeholder,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        prefix = prefix,
+        suffix = suffix,
+        supportingText = supportingText,
+        isError = isError,
+        outputTransformation = outputTransformation,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
+        interactionSource = interactionSource,
+        shape = shape,
+        colors = colors,
+        contentPadding = contentPadding,
+        showBorder = showBorder,
+    )
+}
+
+/** [TableTextField] showing [initialInput], when given, in place of [value] until the caller takes it. */
+@Composable
+@Suppress("LongParameterList")
+internal fun TableTextFieldImpl(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    label: @Composable (() -> Unit)? = null,
+    placeholder: @Composable (() -> Unit)? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    prefix: @Composable (() -> Unit)? = null,
+    suffix: @Composable (() -> Unit)? = null,
+    supportingText: @Composable (() -> Unit)? = null,
+    isError: Boolean = false,
+    outputTransformation: OutputTransformation? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    contentPadding: PaddingValues = TableTextFieldDefaults.contentPadding(),
+    showBorder: Boolean = true,
+    initialInput: String? = null,
+) {
     val mergedTextStyle = textStyle.withFieldColor(isError)
 
     // Cursor and selection follow [colors], as in a Material text field; the default colors take the
@@ -92,7 +152,7 @@ public fun TableTextField(
     val cursorColor = if (isError) colors.errorCursorColor else colors.cursorColor
     val effectiveColors = colors.withBorder(showBorder)
 
-    val fieldState = rememberValueTextFieldState(value, onValueChange)
+    val fieldState = rememberValueTextFieldState(value, onValueChange, initialText = initialInput)
     val state = fieldState.textFieldState
     val lineLimits =
         if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minLines, maxLines)

@@ -53,6 +53,11 @@ internal fun <T : Any, C> Modifier.tableKeyboardNavigation(
         .focusTarget()
         .onPreviewKeyEvent { event ->
             when {
+                // Before the key-down filter: the desktop types characters in an event of its own.
+                handleTypedKey(event, itemAt, state, visibleColumns) -> {
+                    true
+                }
+
                 event.type != KeyEventType.KeyDown -> {
                     false
                 }
@@ -194,6 +199,31 @@ private fun <T : Any, C> handleCellActionKey(
         event.key == Key.Spacebar -> state.toggleRowSelection(cell.rowIndex)
         else -> false
     }
+}
+
+/**
+ * A printable character starts editing the selected cell with it, as in a spreadsheet; one typed while
+ * that text still waits for its editor joins it. Space is not one: it toggles the row's selection.
+ *
+ * Only while the table itself holds focus: a focused editor, or a control in embedded content, types
+ * its own characters.
+ */
+private fun <T : Any, C> handleTypedKey(
+    event: KeyEvent,
+    itemAt: (Int) -> T?,
+    state: TableState<C>,
+    visibleColumns: List<ColumnSpec<T, C, *>>,
+): Boolean {
+    if (!state.isFocused) return false
+    val text = event.typedText() ?: return false
+    if (state.editing.rowIndex != null) return state.editing.typedInput.append(text)
+    if (state.fullWidthRowFocusOwner != null) return false
+    val cell = state.selection.selectedCell ?: return false
+    if (!state.rowHasCells(cell.rowIndex)) return false
+    val item = itemAt(cell.rowIndex) ?: return false
+    val spec = visibleColumns.firstOrNull { it.key == cell.column } ?: return false
+    if (!spec.canStartEditAt(item, cell.rowIndex, state.settings.editingEnabled)) return false
+    return state.editing.startWithInput(item, cell.rowIndex, cell.column, text)
 }
 
 /** Enter or F2 on [cell]: edit it when it can be edited, otherwise Enter opens the row. */

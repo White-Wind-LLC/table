@@ -24,7 +24,8 @@ import ua.wwind.table.state.LocalTableState
  *
  * This ensures seamless integration with the table's cell selection and keyboard navigation system.
  * [TableCellTextField] already applies this modifier internally, so you only need to use it
- * explicitly with custom input components.
+ * explicitly with custom input components. Such a component also seeds its text with
+ * [rememberEditCellInitialInput] when the edit started by typing a character.
  *
  * Example usage with custom TextField:
  * ```kotlin

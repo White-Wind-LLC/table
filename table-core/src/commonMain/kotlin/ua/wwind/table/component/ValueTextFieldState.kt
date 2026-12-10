@@ -29,9 +29,16 @@ import androidx.compose.ui.text.input.ImeAction
 internal class ValueTextFieldState(
     value: String,
     initialSelection: TextRange,
+    initialText: String?,
     private val onValueChange: (String) -> Unit,
 ) {
-    val textFieldState = TextFieldState(value, initialSelection)
+    // [initialText] shows in place of [value] and, not being known yet, is reported to the caller.
+    val textFieldState =
+        if (initialText == null) {
+            TextFieldState(value, initialSelection)
+        } else {
+            TextFieldState(initialText, TextRange(initialText.length))
+        }
 
     // The text both sides have seen: reported to the caller or received from it.
     private var known = value
@@ -70,9 +77,10 @@ internal fun rememberValueTextFieldState(
     value: String,
     onValueChange: (String) -> Unit,
     initialSelection: TextRange = TextRange.Zero,
+    initialText: String? = null,
 ): ValueTextFieldState {
     val currentOnValueChange by rememberUpdatedState(onValueChange)
-    val state = remember { ValueTextFieldState(value, initialSelection) { currentOnValueChange(it) } }
+    val state = remember { ValueTextFieldState(value, initialSelection, initialText) { currentOnValueChange(it) } }
     state.observeReports()
     SideEffect { state.accept(value) }
     // Undo and redo skip input transformations.

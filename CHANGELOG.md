@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+### Unreleased
+
+- Added: typing a printable character on a selected, editable cell starts editing it with that character, as in a
+  spreadsheet. `TableCellTextField` and `TableCellTextFieldWithTooltipError` put it in place of the value, cursor
+  after it, and report it through `onValueChange`. Space still toggles the row's selection.
+- Added: `rememberEditCellInitialInput()`, the text typed to start editing the cell, for custom editors that hold
+  their own text. See the cell editing guide.
+
 ### 3.12.0 — 2026-12-09
 
 Full-width rows, and the table's text fields run on Compose's state-based text field. Source compatible for calls
