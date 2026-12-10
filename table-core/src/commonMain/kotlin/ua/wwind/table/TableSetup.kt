@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -231,7 +232,8 @@ private fun WarnStickyRowsWithRowBlocks(misused: Boolean) {
  *
  * [peekItemAt] reads a row without loading it; without one [itemAt] does. The grouped column, if it
  * is among [visibleColumns], matters twice: a group boundary closes every heading, and the sticky
- * group header sits above the pinned ones.
+ * group header sits above the pinned ones. A pinned copy goes by the key of its row: [rowKeyAt], or
+ * [rowKey] of the row as peeked.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -244,18 +246,23 @@ internal fun <T : Any, C, E> rememberStickyRowsModel(
     visibleColumns: ImmutableList<ColumnSpec<T, C, E>>,
     embedded: Boolean,
     rowBlocks: RowBlocksState<T>?,
+    rowKey: (item: T?, index: Int) -> Any,
+    rowKeyAt: ((index: Int) -> Any)?,
 ): StickyRowsModel? {
     val sticky = fullWidthRows?.sticky
     val rowBlocksActive = rowBlocks != null
     WarnStickyRowsWithRowBlocks(misused = sticky != null && rowBlocksActive)
     val mergedHeaderHeight = remember { mutableIntStateOf(0) }
     val chains = remember { OpenHeadingsCache() }
+    val copyHeights = remember { mutableStateMapOf<Any, Int>() }
     val pinned = sticky.takeUnless { rowBlocksActive }
     val groupSpec = state.groupBy?.let { groupKey -> visibleColumns.firstOrNull { it.key == groupKey } }
     val off = embedded || state.settings.isInteractionLockByRowReorderEnabled
     if (off || (pinned == null && groupSpec == null)) return null
 
     val peek = peekItemAt ?: itemAt
+    // Not an input of the model: an app may pass a new lambda with every recomposition.
+    val keyOf by rememberUpdatedState(rowKeyReader(rowKey, rowKeyAt, peek))
     val density = LocalDensity.current
     val dimensions = state.effectiveDimensions
     val rowHeightPx = with(density) { dimensions.rowHeight.roundToPx() }
@@ -275,9 +282,26 @@ internal fun <T : Any, C, E> rememberStickyRowsModel(
             measuredRowHeights = state.rowHeightsPx,
             mergedHeaderHeight = mergedHeaderHeight,
             chains = chains,
+            keyOf = { row -> keyOf(row) },
+            copyHeights = copyHeights,
         )
     }
 }
+
+/** The key of a row by its index, as the list keys it: [rowKeyAt], or [rowKey] of the row as peeked. */
+private fun <T : Any> rowKeyReader(
+    rowKey: (item: T?, index: Int) -> Any,
+    rowKeyAt: ((index: Int) -> Any)?,
+    peek: (Int) -> T?,
+): (row: Int) -> Any =
+    when {
+        rowKeyAt != null -> rowKeyAt
+
+        // The default key is the index: no need to read the row for it.
+        rowKey === DefaultRowKey -> { row -> row }
+
+        else -> { row -> rowKey(peek(row), row) }
+    }
 
 /**
  * Scrolls back to the first row whenever the sort actually changes.

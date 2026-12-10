@@ -4,14 +4,18 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import ua.wwind.table.component.body.HeadingRef
+import ua.wwind.table.component.body.MergedHold
 import ua.wwind.table.component.body.ROW_NOT_LOADED
 import ua.wwind.table.component.body.ROW_PLAIN
 import ua.wwind.table.component.body.RowBox
+import ua.wwind.table.component.body.holdsAt
 import ua.wwind.table.component.body.mergedHeadings
+import ua.wwind.table.component.body.nextMergedHold
 import ua.wwind.table.component.body.openHeadings
-import ua.wwind.table.component.body.stableMergedEdge
 import ua.wwind.table.component.body.stackedPinned
 import kotlin.test.Test
 
@@ -262,17 +266,71 @@ class StickyRowsLayoutTest {
         assertThat(mergedHeadings(rows, 40, 80, levels(0, P, P), startsGroup = { it == 2 })).isEmpty()
     }
 
+    /**
+     * A cell over its rows, then two collapsed pallets at rows 4 and 5, scrolled so that row 4 is
+     * one pixel under an edge at 130: the header that lists it is 80 tall, the one before it 130.
+     */
+    private val collapsedPallets = levels(0, P, P, P, 1, 1, P, P, P)
+
+    private fun palletsScrolledBy(px: Int) = rows(9, scrolledBy = px)
+
+    private val palletAtTheEdge = palletsScrolledBy(31)
+
+    private fun palletHeadings(
+        edge: Int,
+        hold: MergedHold? = null,
+        visible: List<RowBox> = palletAtTheEdge,
+    ) = mergedHeadings(visible, topInset = 0, edge = edge, collapsedPallets, noGroups, hold = hold)
+
     @Test
-    fun stableEdgeKeepsPreviousWhenShrinkingWouldDropAHeading() {
-        val a = listOf(HeadingRef(0, 0))
-        val ab = a + HeadingRef(3, 1)
-        assertThat(stableMergedEdge(previous = 60, measured = 40) { edge -> if (edge >= 60) ab else a }).isEqualTo(60)
+    fun shorterHeaderHoldsTheRowItReadItsHeadingsAt() {
+        val hold =
+            nextMergedHold(palletAtTheEdge, topInset = 0, edge = 130, measured = 80, inForce = null) {
+                palletHeadings(it)
+            }
+        assertThat(hold).isEqualTo(MergedHold(row = 4, edge = 130))
+        // At its own edge the header would drop the pallet; the hold keeps it listed.
+        assertThat(palletHeadings(edge = 80)).containsExactly(HeadingRef(0, 0))
+        assertThat(palletHeadings(edge = 80, hold = hold)).containsExactly(HeadingRef(0, 0), HeadingRef(4, 1))
     }
 
     @Test
-    fun stableEdgeShrinksWhenNothingChanges() {
-        val a = listOf(HeadingRef(0, 0))
-        assertThat(stableMergedEdge(previous = 60, measured = 40) { a }).isEqualTo(40)
-        assertThat(stableMergedEdge(previous = 40, measured = 60) { a }).isEqualTo(60)
+    fun noHoldWhenTheShorterHeaderListsTheSame() {
+        val sameHeadings = { _: Int -> listOf(HeadingRef(0, 0)) }
+        assertThat(nextMergedHold(palletAtTheEdge, 0, edge = 130, measured = 80, inForce = null, sameHeadings)).isNull()
+        assertThat(nextMergedHold(palletAtTheEdge, 0, edge = 80, measured = 130, inForce = null) { palletHeadings(it) })
+            .isNull()
+    }
+
+    @Test
+    fun holdInForceStays() {
+        val hold = MergedHold(row = 4, edge = 130)
+        assertThat(nextMergedHold(palletAtTheEdge, 0, edge = 80, measured = 80, inForce = hold) { palletHeadings(it) })
+            .isEqualTo(hold)
+    }
+
+    @Test
+    fun holdIsForItsRowNotForTheNextOneToReachTheEdge() {
+        val hold = MergedHold(row = 4, edge = 130)
+        // Row 4 is at 85, still below the header, and row 5 at 125 has reached the edge row 4 joined at.
+        val later = palletsScrolledBy(75)
+        assertThat(hold.holdsAt(later, edge = 80)).isTrue()
+        assertThat(palletHeadings(edge = 80, hold = hold, visible = later))
+            .containsExactly(HeadingRef(0, 0), HeadingRef(4, 1))
+        assertThat(palletHeadings(edge = 130, visible = later)).containsExactly(HeadingRef(0, 0), HeadingRef(5, 1))
+    }
+
+    @Test
+    fun holdEndsUnderTheHeaderAndBelowTheEdgeItJoinedAt() {
+        val hold = MergedHold(row = 4, edge = 130)
+        // Under the header as it is now: the header reads at its own edge again.
+        val under = palletsScrolledBy(81)
+        assertThat(hold.holdsAt(under, edge = 80)).isFalse()
+        assertThat(palletHeadings(edge = 80, hold = hold, visible = under))
+            .containsExactly(HeadingRef(0, 0), HeadingRef(4, 1))
+        // Back below the edge it joined at.
+        val below = palletsScrolledBy(30)
+        assertThat(hold.holdsAt(below, edge = 80)).isFalse()
+        assertThat(palletHeadings(edge = 80, hold = hold, visible = below)).containsExactly(HeadingRef(0, 0))
     }
 }

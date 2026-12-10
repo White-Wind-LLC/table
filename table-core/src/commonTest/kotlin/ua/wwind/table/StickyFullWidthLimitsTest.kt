@@ -2,7 +2,9 @@ package ua.wwind.table
 
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -13,7 +15,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -21,6 +28,7 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
@@ -134,18 +142,25 @@ class StickyFullWidthLimitsTest {
 
     private val editing = TableSettings(selectionMode = SelectionMode.Single, editingEnabled = true)
 
+    /** An `EditableTable` whose first column has an editor, with [field] in every heading. */
+    private fun ComposeUiTest.mountEditable(
+        field: HeadingField,
+        rows: List<TreeRow> = tree(0, -40),
+    ): MountedSticky =
+        mountSticky(
+            rows = rows,
+            sticky = stackedByLevel,
+            settings = editing,
+            focusBody = true,
+            editable = true,
+            headingExtra = field.content,
+        )
+
     @Test
     fun keysTypedIntoAPinnedCopyStayInIt() =
         desktopOnlyTest {
             val field = HeadingField()
-            val table =
-                mountSticky(
-                    rows = tree(0, -40),
-                    sticky = stackedByLevel,
-                    settings = editing,
-                    focusBody = true,
-                    headingExtra = field.content,
-                )
+            val table = mountEditable(field)
             select(table, 12)
             runOnIdle { scrollTo(table, 10) }
             waitForIdle()
@@ -165,6 +180,96 @@ class StickyFullWidthLimitsTest {
             assertThat(field.keysReceived).containsExactly(Key.DirectionLeft, Key.DirectionDown, Key.Enter, Key.F2)
             assertThat(table.selectedRow).isEqualTo(12)
             assertThat(table.state.editing.rowIndex).isNull()
+        }
+
+    @Test
+    fun enterOnTheTableStartsTheEditThePinnedCopyKeptAway() =
+        desktopOnlyTest {
+            val table = mountEditable(HeadingField())
+            select(table, 12)
+            runOnIdle { scrollTo(table, 10) }
+            waitForIdle()
+            assertThat(table.probe.pinnedRows()).containsExactly(0)
+
+            press(Key.Enter)
+            assertThat(table.state.editing.rowIndex).isEqualTo(12)
+        }
+
+    @Test
+    fun rowInsertedAboveAFocusedPinnedCopyKeepsTheFocusInIt() =
+        desktopOnlyTest {
+            val field = HeadingField()
+            val rows = mutableStateListOf<TreeRow>().apply { addAll(tree(0, -40)) }
+            val table = mountEditable(field, rows)
+            select(table, 12)
+            runOnIdle { scrollTo(table, 10) }
+            waitForIdle()
+            runOnIdle { field.focus.requestFocus() }
+            waitForIdle()
+            assertThat(table.state.fullWidthRowFocusOwner).isNotNull()
+
+            // Live data: a row arrives above the heading, whose index moves on.
+            runOnIdle { rows.add(0, TreeRow(id = 1000, label = "new")) }
+            waitForIdle()
+            assertThat(table.state.fullWidthRowFocusOwner).isNotNull()
+            press(Key.DirectionLeft)
+            assertThat(field.value.selection).isEqualTo(TextRange(1))
+        }
+
+    @Test
+    fun controlFocusedInAPinnedCopyIsAnnounced() =
+        desktopOnlyTest {
+            val field = HeadingField()
+            val table = mountEditable(field)
+            select(table, 12)
+            runOnIdle { scrollTo(table, 10) }
+            waitForIdle()
+            // The heading's row is far above: its field is on screen only in the pinned copy, which
+            // screen readers do not see.
+            assertThat(table.probe.pinnedRows()).containsExactly(0)
+            assertThat(onAllNodesWithText("ab").fetchSemanticsNodes()).isEmpty()
+
+            runOnIdle { field.focus.requestFocus() }
+            waitForIdle()
+            onNode(isFocused()).assertTextEquals("ab")
+
+            runOnIdle { table.outside.requestFocus() }
+            waitForIdle()
+            assertThat(onAllNodesWithText("ab").fetchSemanticsNodes()).isEmpty()
+        }
+
+    @Test
+    fun focusTakenElsewhereAsAPinnedCopyGoesAwayStaysThere() =
+        desktopOnlyTest {
+            val field = HeadingField()
+            var onNextHeadingPinned: () -> Unit = {}
+            // Row 9 is the next level-0 heading: it pushes the first one out.
+            val table =
+                mountSticky(
+                    rows = tree(0, -8, 0, -40),
+                    sticky = stackedByLevel,
+                    settings = editing,
+                    focusBody = true,
+                    headingExtra = { rowIndex ->
+                        field.content(rowIndex)
+                        // Runs while the overlay lays the next heading out, in the pass that lets the first go.
+                        val isPinnedCopy = LocalPinnableContainer.current == null
+                        if (rowIndex == 9 && isPinnedCopy) SideEffect { onNextHeadingPinned() }
+                    },
+                )
+            select(table, 5)
+            runOnIdle { scrollTo(table, 4) }
+            waitForIdle()
+            runOnIdle { field.focus.requestFocus() }
+            waitForIdle()
+            assertThat(table.state.fullWidthRowFocusOwner).isNotNull()
+
+            onNextHeadingPinned = { table.outside.requestFocus() }
+            runOnIdle { scrollTo(table, 20) }
+            waitForIdle()
+            assertThat(table.probe.pinnedRows()).containsExactly(9)
+            assertThat(table.isOutsideFocused).isTrue()
+            assertThat(table.state.isFocused).isFalse()
         }
 
     @Test

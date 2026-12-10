@@ -152,13 +152,28 @@ private fun sectionEndTop(
     }
 
 /**
+ * The row a merged header keeps reading its headings at: one that went under the header when it
+ * reached down to [edge], and that the header, shorter since it lists that row's headings, no longer
+ * reaches.
+ */
+internal data class MergedHold(
+    val row: Int,
+    val edge: Int,
+)
+
+/**
  * The headings a merged header lists, outermost first; empty when it is not shown.
  *
  * It shows when a heading is open at the top edge of the rows area ([topInset]) with its own row
  * scrolled above that edge, so nothing covers a heading at rest. Once shown, it lists the headings
  * open at its bottom [edge]: a heading joins as its row starts to go under the header, and is never
  * covered without being listed.
+ *
+ * While the row of [hold] lies between [edge] and the edge it joined at, the headings are those open
+ * at that row: they stay listed until the row is back below the edge it joined at, or under the
+ * header as it is now.
  */
+@Suppress("LongParameterList")
 internal fun mergedHeadings(
     rows: List<RowBox>,
     topInset: Int,
@@ -166,30 +181,49 @@ internal fun mergedHeadings(
     levelAt: (row: Int) -> Int,
     startsGroup: (row: Int) -> Boolean,
     openAt: (row: Int) -> List<HeadingRef> = { openHeadings(it, levelAt, startsGroup) },
+    hold: MergedHold? = null,
 ): List<HeadingRef> {
     val atTop = rows.firstOrNull { it.itemTop <= topInset && topInset < it.bottom } ?: return emptyList()
     val shown = openAt(atTop.index).any { it.rowIndex != atTop.index || atTop.top < topInset }
     if (!shown) return emptyList()
     // Before the header has been measured the edge is the top one.
     val bottomEdge = max(edge, topInset + 1)
-    val atEdge = rows.last { it.itemTop < bottomEdge }
+    val held = hold?.let { rows.firstOrNull { row -> row.index == it.row && row.itemTop in bottomEdge until it.edge } }
+    val atEdge = held ?: rows.last { it.itemTop < bottomEdge }
     val open = openAt(atEdge.index)
-    // The first row of a group may have only its inline group header under the edge.
-    return if (atEdge.top >= bottomEdge) open.filter { it.rowIndex != atEdge.index } else open
+    // The first row of a group may have only its inline group header under the edge it is read at.
+    val readAt = if (held != null) hold.edge else bottomEdge
+    return if (atEdge.top >= readAt) open.filter { it.rowIndex != atEdge.index } else open
 }
 
 /**
- * The bottom edge to lay the merged header out with: [measured], unless the header got shorter and
- * the shorter edge would drop a heading it lists. Keeping [previous] then stops a header whose
- * content shrinks as a level joins from flipping between the two.
+ * The hold to lay the merged header out with next, given that it listed the headings at [edge] and
+ * came out [measured] tall.
+ *
+ * A header that got shorter no longer reaches the row it read them at, and would list other headings
+ * at its new edge: taller again, it would be back where it started, and flip between the two. The
+ * row holds its headings instead. A hold [inForce] stays; null when nothing needs holding.
  */
-internal fun stableMergedEdge(
-    previous: Int,
+@Suppress("LongParameterList")
+internal fun nextMergedHold(
+    rows: List<RowBox>,
+    topInset: Int,
+    edge: Int,
     measured: Int,
+    inForce: MergedHold?,
     headingsAt: (edge: Int) -> List<HeadingRef>,
-): Int =
-    when {
-        measured >= previous -> measured
-        headingsAt(measured) == headingsAt(previous) -> measured
-        else -> previous
+): MergedHold? {
+    val bottomEdge = max(edge, topInset + 1)
+    return when {
+        inForce != null -> inForce
+        measured >= bottomEdge -> null
+        headingsAt(measured) == headingsAt(bottomEdge) -> null
+        else -> rows.lastOrNull { it.itemTop < bottomEdge }?.let { MergedHold(it.index, bottomEdge) }
     }
+}
+
+/** Whether the row of this hold still lies between [edge], the header as it is now, and the edge it joined at. */
+internal fun MergedHold.holdsAt(
+    rows: List<RowBox>,
+    edge: Int,
+): Boolean = rows.any { it.index == row && it.itemTop in edge until this.edge }

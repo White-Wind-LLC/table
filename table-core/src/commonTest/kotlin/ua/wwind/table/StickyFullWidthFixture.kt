@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -37,7 +38,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -235,7 +238,28 @@ internal fun treeColumns(): ImmutableList<ColumnSpec<TreeRow, String, Unit>> =
         }
     }
 
-/** A 400 dp wide table, 320 dp tall unless told, of 40 dp rows and 600 dp of columns, so it scrolls both ways. */
+/** The columns of [treeColumns] with an editor on the first, for an `EditableTable`. */
+internal fun editableTreeColumns(): ImmutableList<ColumnSpec<TreeRow, String, Unit>> =
+    editableTableColumns {
+        column("label", valueOf = { it.label }) {
+            header("Label")
+            width(300.dp, 300.dp)
+            resizable(false)
+            cell { item, _ -> Text(item.label) }
+            editCell { item, _, _ -> Text("editing ${item.label}") }
+        }
+        column("group", valueOf = { it.group }) {
+            header("Group")
+            width(300.dp, 300.dp)
+            resizable(false)
+            cell { item, _ -> Text("g ${item.id}") }
+        }
+    }
+
+/**
+ * A 400 dp wide table, 320 dp tall unless told, of 40 dp rows and 600 dp of columns, so it scrolls
+ * both ways. With [editable] it is an `EditableTable`.
+ */
 @Composable
 @Suppress("LongParameterList")
 internal fun StickyTable(
@@ -252,9 +276,10 @@ internal fun StickyTable(
     rowBlocks: RowBlocks<TreeRow>? = null,
     onRowClick: ((TreeRow) -> Unit)? = null,
     height: Dp = 320.dp,
+    editable: Boolean = false,
     onState: (TableState<String>) -> Unit = {},
 ) {
-    val columns = remember { treeColumns() }
+    val columns = remember(editable) { if (editable) editableTreeColumns() else treeColumns() }
     val state =
         rememberTableState(
             columns = persistentListOf("label", "group"),
@@ -264,21 +289,38 @@ internal fun StickyTable(
     remember(state, groupBy) { if (groupBy) state.groupBy("group") }
     onState(state)
     Box(Modifier.size(400.dp, height)) {
-        Table(
-            itemsCount = itemsCount,
-            itemAt = itemAt,
-            state = state,
-            columns = columns,
-            rowKey = { item, index -> item?.id ?: index },
-            rowBlocks = rowBlocks,
-            onRowClick = onRowClick,
-            verticalState = verticalState,
-            horizontalState = horizontalState,
-            border = TableDefaults.NoBorder,
-            fullWidthRows = fullWidthRows,
-            embedded = embedded,
-            peekItemAt = peekItemAt,
-        )
+        if (editable) {
+            EditableTable(
+                itemsCount = itemsCount,
+                itemAt = itemAt,
+                state = state,
+                columns = columns,
+                tableData = Unit,
+                rowKey = { item, index -> item?.id ?: index },
+                onRowClick = onRowClick,
+                verticalState = verticalState,
+                horizontalState = horizontalState,
+                border = TableDefaults.NoBorder,
+                fullWidthRows = fullWidthRows,
+                peekItemAt = peekItemAt,
+            )
+        } else {
+            Table(
+                itemsCount = itemsCount,
+                itemAt = itemAt,
+                state = state,
+                columns = columns,
+                rowKey = { item, index -> item?.id ?: index },
+                rowBlocks = rowBlocks,
+                onRowClick = onRowClick,
+                verticalState = verticalState,
+                horizontalState = horizontalState,
+                border = TableDefaults.NoBorder,
+                fullWidthRows = fullWidthRows,
+                embedded = embedded,
+                peekItemAt = peekItemAt,
+            )
+        }
     }
 }
 
@@ -324,9 +366,13 @@ internal class MountedSticky(
     private val rowPitch: Int,
     private val stateOf: () -> TableState<String>,
     private val scopeOf: () -> CoroutineScope,
+    /** A focus target before the table, outside it. */
+    val outside: FocusRequester,
+    private val outsideFocused: () -> Boolean,
 ) {
     val state: TableState<String> get() = stateOf()
     val scope: CoroutineScope get() = scopeOf()
+    val isOutsideFocused: Boolean get() = outsideFocused()
 
     /** Tops of the pinned copies relative to the rows area, as (row, top). */
     fun pinnedTops(): List<Pair<Int, Int>> = probe.pinnedRows().map { it to probe.pinnedTop(it) - rowsTop }
@@ -353,7 +399,7 @@ internal class MountedSticky(
 
 /**
  * Mounts a tree and reads where the rows area starts. With [focusBody] the table's body holds the
- * keyboard focus afterwards.
+ * keyboard focus afterwards; [onRead] hears every row the table asks for.
  */
 @OptIn(ExperimentalTestApi::class)
 @Suppress("LongParameterList")
@@ -369,12 +415,15 @@ internal fun ComposeUiTest.mountSticky(
     embedded: Boolean = false,
     rowBlocks: RowBlocks<TreeRow>? = null,
     height: Dp = 320.dp,
+    verticalState: LazyListState = LazyListState(),
+    editable: Boolean = false,
+    onRead: (row: Int) -> Unit = {},
     headingExtra: @Composable (rowIndex: Int) -> Unit = {},
 ): MountedSticky {
     val probe = HeadingProbe()
-    val verticalState = LazyListState()
     val horizontalState = ScrollState(0)
     val before = FocusRequester()
+    var beforeFocused = false
     lateinit var state: TableState<String>
     lateinit var scope: CoroutineScope
     setContent {
@@ -382,18 +431,30 @@ internal fun ComposeUiTest.mountSticky(
         val fullWidthRows = remember { probedRows(probe, sticky(probe), heightOf, headingExtra) }
         CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
             Column {
-                Box(Modifier.size(1.dp).focusRequester(before).focusable())
+                Box(
+                    Modifier
+                        .size(1.dp)
+                        .focusRequester(before)
+                        .onFocusChanged { beforeFocused = it.isFocused }
+                        .focusable(),
+                )
                 StickyTable(
                     rows = rows,
                     fullWidthRows = fullWidthRows,
                     verticalState = verticalState,
                     horizontalState = horizontalState,
                     settings = settings,
+                    // The only way to a row: the table has no `peekItemAt` to go around it.
+                    itemAt = { index ->
+                        onRead(index)
+                        rows.getOrNull(index)
+                    },
                     groupBy = groupBy,
                     onRowClick = onRowClick,
                     embedded = embedded,
                     rowBlocks = rowBlocks,
                     height = height,
+                    editable = editable,
                     onState = { state = it },
                 )
             }
@@ -415,7 +476,17 @@ internal fun ComposeUiTest.mountSticky(
             ?.boundsInRoot
             ?.top
             ?.roundToInt() ?: 0
-    return MountedSticky(probe, verticalState, horizontalState, rowsTop, pitch(), { state }, { scope })
+    return MountedSticky(
+        probe = probe,
+        verticalState = verticalState,
+        horizontalState = horizontalState,
+        rowsTop = rowsTop,
+        rowPitch = pitch(),
+        stateOf = { state },
+        scopeOf = { scope },
+        outside = before,
+        outsideFocused = { beforeFocused },
+    )
 }
 
 /**
@@ -440,6 +511,28 @@ internal fun ComposeUiTest.wheelOver(
 }
 
 private const val WHEEL_SETTLE_MS = 500L
+
+/** The settings of a phone, where a finger drags the table: also the way to scroll it there. */
+internal val dragToScroll = TableSettings(enableDragToScroll = true)
+
+/**
+ * Drags a finger up from [at] and returns how far the body of same-height rows scrolled, in pixels.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.dragUpOver(
+    table: MountedSticky,
+    at: Offset,
+): Int {
+    val pitch = pitch()
+    val scrolled = { table.verticalState.run { firstVisibleItemIndex * pitch + firstVisibleItemScrollOffset } }
+    val before = runOnIdle { scrolled() }
+    onRoot().performTouchInput { swipe(start = at, end = at.copy(y = at.y - DRAG_PX), durationMillis = DRAG_MS) }
+    waitForIdle()
+    return runOnIdle { scrolled() } - before
+}
+
+private const val DRAG_PX = 120f
+private const val DRAG_MS = 200L
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.press(key: Key) {

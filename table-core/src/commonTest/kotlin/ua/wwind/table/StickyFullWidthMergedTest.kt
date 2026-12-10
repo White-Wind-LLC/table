@@ -115,6 +115,57 @@ class StickyFullWidthMergedTest {
         }
 
     @Test
+    fun headingJoinsAShorterHeaderOnlyUnderTheHeaderItHasNow() =
+        runComposeUiTest {
+            val merged = MergedProbe()
+            // A cell, a pallet and a box with rows, then collapsed pallets at rows 9 to 12. The header
+            // is 50 dp per listed heading: three lines over the box, two over a collapsed pallet.
+            val table = mountSticky(tree(0, 1, 2, -6, 1, 1, 1, 1, -20), mergedByLevel(merged, lineHeight = 50.dp))
+            val divider = with(density) { 1.dp.roundToPx() }
+            val twoLines = with(density) { 100.dp.roundToPx() } + divider
+            val threeLines = with(density) { 150.dp.roundToPx() } + divider
+
+            // Row 9 goes under the three-line header and joins; the header is two lines from now on.
+            scrollBodyTo(table.verticalState, 9 * pitch() - threeLines + 1)
+            assertThat(merged.rows()).containsExactly(0, 9)
+
+            // Row 10 reaches the edge row 9 joined at, far below the header as it is drawn.
+            scrollBodyTo(table.verticalState, 10 * pitch() - threeLines + 1)
+            assertThat(merged.rows()).containsExactly(0, 9)
+
+            scrollBodyTo(table.verticalState, 9 * pitch() - twoLines + 1)
+            assertThat(merged.rows()).containsExactly(0, 9)
+
+            scrollBodyTo(table.verticalState, 10 * pitch() - twoLines + 1)
+            assertThat(merged.rows()).containsExactly(0, 10)
+        }
+
+    @Test
+    fun headingThatJoinedADeeperEdgeLeavesBelowThatEdge() =
+        runComposeUiTest {
+            val merged = MergedProbe()
+            val table = mountSticky(tree(0, 1, 2, -6, 1, 1, 1, 1, -20), mergedByLevel(merged, lineHeight = 50.dp))
+            val threeLines = with(density) { 150.dp.roundToPx() + 1.dp.roundToPx() }
+            scrollBodyTo(table.verticalState, 9 * pitch() - threeLines + 1)
+            assertThat(merged.rows()).containsExactly(0, 9)
+
+            // Back by a pixel: row 9 is below the edge it joined at.
+            scrollBodyTo(table.verticalState, 9 * pitch() - threeLines)
+            assertThat(merged.rows()).containsExactly(0, 1, 2)
+        }
+
+    @Test
+    fun fingerDragOverMergedHeaderScrollsTheTable() =
+        runComposeUiTest {
+            val merged = MergedProbe()
+            // On a phone the list does not scroll itself: the table's drag-to-scroll moves it.
+            val table = mountSticky(tree(0, -60), mergedByLevel(merged), settings = dragToScroll)
+            scrollBodyTo(table.verticalState, 3 * pitch())
+            val bounds = runOnIdle { merged.bounds() }
+            assertThat(dragUpOver(table, Offset(bounds.right - 20f, bounds.center.y))).isGreaterThan(0)
+        }
+
+    @Test
     fun buttonInMergedHeaderReceivesTheClick() =
         runComposeUiTest {
             val merged = MergedProbe()
@@ -144,9 +195,10 @@ class StickyFullWidthMergedTest {
             assertThat(rowClicks).containsExactly(6)
         }
 
+    // On a phone no mouse wheel scrolls the table, a drag does: [fingerDragOverMergedHeaderScrollsTheTable].
     @Test
     fun mouseWheelOverMergedHeaderScrollsTheTable() =
-        runComposeUiTest {
+        desktopOnlyTest {
             val merged = MergedProbe()
             val table = mountSticky(tree(0, -60), mergedByLevel(merged))
             scrollBodyTo(table.verticalState, 3 * pitch())

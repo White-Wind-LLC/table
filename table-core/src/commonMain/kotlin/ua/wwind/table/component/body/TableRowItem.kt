@@ -448,8 +448,8 @@ private fun <C, T : Any, E> RenderTableRowItem(
 
 /**
  * Draws [item] with the app's full-width content instead of cells: as wide as the viewport, at least
- * [minHeight] tall and growing with the content. No row click, selection or `rowEmbedded`: the
- * content handles its own input. The height is reported like any row's.
+ * [minHeight] tall and growing with the content, which is measured to fill both. No row click,
+ * selection or `rowEmbedded`: the content handles its own input. The height is reported like any row's.
  *
  * For screen readers it is one row spanning all [columnCount] columns, so the body's row count and
  * the row positions around it stay right; the content's own nodes sit inside it.
@@ -484,6 +484,9 @@ private fun <T : Any, C> FullWidthRow(
                     collectionItemInfo =
                         CollectionItemInfo(rowIndex = index, rowSpan = 1, columnIndex = 0, columnSpan = columnCount)
                 },
+        // The row is the content's to fill: shorter content would leave a strip of the row under what
+        // it draws, a hover or focus highlight for one.
+        propagateMinConstraints = true,
     ) {
         fullWidthRows.content(index, item)
     }

@@ -6,8 +6,9 @@ All notable changes to this project will be documented in this file.
 
 - Added: `StickyFullWidthRows` and `FullWidthRows.sticky`. `Stacked` pins every open level of a tree of headings as
   its own header; `Merged` pins one header you draw from the open headings, e.g. a breadcrumb. Pinned headings take
-  clicks and stack under the sticky group header. Not in an embedded table or with active row blocks. See the
-  full-width rows guide.
+  clicks, stack under the sticky group header and go by `rowKey`, so one keeps its state and focus when rows are
+  added above it. Screen readers see one only while it holds the keyboard focus. Not in an embedded table, with
+  active row blocks or with `rowReorderEnabled`. See the full-width rows guide.
 - Added: `peekItemAt` on `Table` and `EditableTable`: the row at an index if it is already loaded. Pinning reads rows
   above the viewport through it, so a lazy source is not asked to load; the paged `Table` passes its own.
 - Changed: `peekItemAt` sits after `embedded` in `Table` and `EditableTable`, before the edit callbacks in
@@ -15,6 +16,13 @@ All notable changes to this project will be documented in this file.
   `EditableTable` changed, and `FullWidthRows` has a new primary constructor (the two-argument one stays).
 - Fixed: a row reached with `↑` or `PageUp` no longer stops under the sticky group header, and a page counts only the
   rows below it. `ensureRowFullyVisible` stops below the pinned headers too.
+- Fixed: the content of a full-width row fills the row. Content shorter than `TableDimensions.rowHeight` was laid
+  out at its own height at the top, so its hover or focus highlight and its click target left a strip of the row
+  uncovered. Content that relied on staying at its own size is now stretched: align what is inside it.
+- Fixed: `ensureRowFullyVisible` and the keyboard bring a row far below into view. The distance was estimated
+  without the row dividers and inline group headers, so the row could stay past the bottom edge.
+- Fixed: `PageUp`/`PageDown` take a page by height, not by row count. A row taller than the others, such as the
+  first row of a group under its inline header, is no longer passed over without having been in full view.
 - Added: typing a printable character on a selected, editable cell starts editing it with that character, as in a
   spreadsheet. `TableCellTextField` and `TableCellTextFieldWithTooltipError` put it in place of the value, cursor
   after it, and report it through `onValueChange`. Space still toggles the row's selection.

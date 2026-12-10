@@ -13,8 +13,9 @@ import ua.wwind.table.StickyFullWidthRows
  * Without [sticky] it describes a table whose only pinned header is the `groupBy` one.
  *
  * Rows are read through [peek], which never asks a lazy source to load one. Rebuilt by the table
- * root when an input changes; [mergedHeaderHeight] outlives a rebuild so the merged header keeps its
- * measured height across a data change, and [chains] so that its observer has one lifetime.
+ * root when an input changes. What the overlay measured outlives a rebuild, so a data change does not
+ * lay the headings out from estimates again: [mergedHeaderHeight], and [copyHeights] by [keyOf], the
+ * key of a row. [chains] outlives it so that its observer has one lifetime.
  */
 @Stable
 @Suppress("LongParameterList")
@@ -32,6 +33,9 @@ internal class StickyRowsModel(
     private val measuredRowHeights: Map<Int, Int>,
     private val mergedHeaderHeight: MutableIntState = mutableIntStateOf(0),
     private val chains: OpenHeadingsCache = OpenHeadingsCache(),
+    /** The key of a row, which follows the row when rows are added or removed above it. */
+    val keyOf: (row: Int) -> Any = { it },
+    private val copyHeights: MutableMap<Any, Int> = HashMap(),
 ) {
     private val levelOf: (Int) -> Int = ::levelAt
     private val groupStartOf: (Int) -> Boolean = ::startsGroup
@@ -66,8 +70,18 @@ internal class StickyRowsModel(
         return row == 0 || valueOf(item) != peek(row - 1)?.let(valueOf)
     }
 
-    /** Height of the slot a pinned copy of heading [row] takes, its divider included. */
-    fun slotHeight(row: Int): Int = (measuredRowHeights[row] ?: rowHeightPx) + dividerPx
+    /**
+     * Height of the slot a pinned copy of heading [row] takes, its divider included: that of the copy
+     * while it is pinned, else what is known of the row.
+     */
+    fun slotHeight(row: Int): Int = copyHeights[keyOf(row)] ?: ((measuredRowHeights[row] ?: rowHeightPx) + dividerPx)
+
+    /** Remembers the [heights] the pinned copies were measured with, by row key, and forgets the others. */
+    fun keepCopyHeights(heights: Map<Any, Int>) {
+        // Written only on a change: the overlay lays itself out from this map.
+        if (copyHeights.keys.any { it !in heights }) copyHeights.keys.retainAll(heights.keys)
+        heights.forEach { (key, height) -> if (copyHeights[key] != height) copyHeights[key] = height }
+    }
 
     /** Distance from the top of [row]'s lazy item to the row itself: its inline group header. */
     fun rowTopOffset(row: Int): Int = if (startsGroup(row)) groupHeaderPx else 0

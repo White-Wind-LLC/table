@@ -57,7 +57,8 @@ class StickyFullWidthScaleTest {
             val section = showLongSection()
             scrollBodyTo(section.verticalState, 100 * pitch() + 3)
             assertThat(section.probe.pinnedRows()).containsExactly(0)
-            assertThat(runOnIdle { section.reads.filter { it < 100 } }).isEmpty()
+            // Row 0 is the pinned heading, read for its copy; the rows between are the walk.
+            assertThat(runOnIdle { section.reads.filter { it in 1 until 100 } }).isEmpty()
         }
 
     @Test
@@ -67,7 +68,7 @@ class StickyFullWidthScaleTest {
             scrollBodyTo(section.verticalState, 103 * pitch())
             scrollBodyTo(section.verticalState, 99 * pitch())
             assertThat(section.probe.pinnedRows()).containsExactly(0)
-            assertThat(runOnIdle { section.reads.filter { it < 99 } }).isEmpty()
+            assertThat(runOnIdle { section.reads.filter { it in 1 until 99 } }).isEmpty()
         }
 
     @Test

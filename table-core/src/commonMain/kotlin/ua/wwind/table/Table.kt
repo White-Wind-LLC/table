@@ -282,6 +282,8 @@ public fun <T : Any, C, E> EditableTable(
             visibleColumns = visibleColumns,
             embedded = embedded,
             rowBlocks = activeBlocks,
+            rowKey = effectiveRowKey,
+            rowKeyAt = effectiveRowKeyAt,
         )
     KeepTopInsetCurrent(state, stickyRows)
 
@@ -411,6 +413,7 @@ public fun <T : Any, C, E> EditableTable(
                                     onExitToHeader = state::focusHeaderFromBody,
                                     onOpenColumnMenu = state::openColumnMenuFromBody,
                                     layoutDirection = LocalLayoutDirection.current,
+                                    density = density,
                                 ),
                             ) {
                                 val bubbledKeyHandler =

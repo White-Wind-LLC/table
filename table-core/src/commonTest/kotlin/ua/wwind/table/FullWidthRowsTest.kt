@@ -259,6 +259,28 @@ class FullWidthRowsTest {
     }
 
     @Test
+    fun contentShorterThanTheRowFillsIt() =
+        runComposeUiTest {
+            setContent {
+                val fullWidthRows =
+                    remember {
+                        FullWidthRows<SampleRow>(
+                            isFullWidth = { it.heading },
+                            // What a heading that highlights on hover or focus is: its own height is the text's.
+                            content = { _, item -> Text(item.name, Modifier.testTag("heading")) },
+                        )
+                    }
+                // Columns wider than the table together: the row is as wide as the viewport.
+                FullWidthTable(fullWidthRows = fullWidthRows, columnWidth = 300.dp, rowHeight = 60.dp)
+            }
+            // No strip of the row is left under the content, or beside it.
+            val heading = onNodeWithTag("heading").getUnclippedBoundsInRoot()
+            assertThat(heading.bottom - heading.top).isEqualTo(60.dp)
+            assertThat(heading.right - heading.left).isEqualTo(400.dp)
+            assertThat(onNodeWithText("data 2").getUnclippedBoundsInRoot().top).isEqualTo(heading.bottom + 1.dp)
+        }
+
+    @Test
     fun buttonInsideContentGetsTheClickAndTheRowClickDoesNot() =
         runComposeUiTest {
             var clicked = false

@@ -1,5 +1,6 @@
 package ua.wwind.table
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -9,6 +10,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.containsAll
 import assertk.assertions.containsExactly
@@ -102,6 +105,60 @@ class StickyFullWidthKeyboardTest {
                 look()
             }
             assertThat(seen).containsAll(*(2..rows.lastIndex).toList().toTypedArray())
+        }
+
+    @Test
+    fun pagingSkipsNoRowUnderTheMergedHeader() =
+        desktopOnlyTest {
+            val rows = tree(0, 1, -60)
+            val merged = MergedProbe()
+            val table = mountSticky(rows, mergedByLevel(merged), focusBody = true)
+            select(table, 2)
+            val seen = mutableSetOf<Int>()
+
+            fun look() =
+                runOnIdle {
+                    // The header and its divider.
+                    val covered = if (merged.isShown) merged.bounds().bottom.roundToInt() - table.rowsTop + 1 else 0
+                    seen += table.rowsInView(from = covered)
+                }
+            look()
+            while (table.selectedRow != rows.lastIndex) {
+                press(Key.PageDown)
+                look()
+            }
+            assertThat(seen).containsAll(*(2..rows.lastIndex).toList().toTypedArray())
+
+            seen.clear()
+            look()
+            while (table.selectedRow != 2) {
+                press(Key.PageUp)
+                look()
+            }
+            assertThat(seen).containsAll(*(2..rows.lastIndex).toList().toTypedArray())
+        }
+
+    @Test
+    fun jumpIntoASectionWithTallHeadingsStopsBelowThem() =
+        desktopOnlyTest {
+            val tall: (TreeRow) -> Dp = { if (it.level != null) 70.dp else ROW_HEIGHT }
+            // Opened inside the second section: the headings of the first have never been laid out.
+            val table =
+                mountSticky(
+                    rows = tree(0, 1, -20, 0, 1, -40),
+                    sticky = stackedByLevel,
+                    heightOf = tall,
+                    verticalState = LazyListState(firstVisibleItemIndex = 50),
+                )
+            assertThat(table.probe.pinnedRows()).containsExactly(22, 23)
+
+            runOnIdle {
+                table.scope.launch { ensureRowFullyVisible(8, table.verticalState, table.state, density) }
+            }
+            waitForIdle()
+            assertThat(table.probe.pinnedRows()).containsExactly(0, 1)
+            val slot = with(density) { 70.dp.roundToPx() + 1.dp.roundToPx() }
+            assertThat(runOnIdle { table.itemTop(8) }).isEqualTo(2 * slot)
         }
 
     @Test
