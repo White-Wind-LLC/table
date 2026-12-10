@@ -114,6 +114,8 @@ column(PersonField.Name, valueOf = { it.name }) {
     - Selection: `state.selection.toggleRow(index)`, `state.selection.toggleCheck(index)`,
       `state.selection.toggleCheckAll(count)`, `state.selection.selectCell(row, column)`; current
       `state.selection.selectedIndex`, `state.selection.checkedIndices`, `state.selection.selectedCell`.
+      `state.selection.clear()` drops the focused row and the selected cell and keeps the checks — see
+      [Selection](../guides/selection.md#clearing-the-selection).
     - Editing: `state.editing.start(item, rowIndex, column)`, `state.editing.tryComplete()`,
       `state.editing.cancel()`; current `state.editing.rowIndex` and `state.editing.column`.
 - **Settings and geometry**
