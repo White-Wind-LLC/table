@@ -26,7 +26,15 @@ public class FullWidthRows<T>(
     public val isFullWidth: (item: T) -> Boolean,
     /** The row's content, laid out in a box as wide as the viewport; `rowIndex` is the item's index in the table. */
     public val content: @Composable (rowIndex: Int, item: T) -> Unit,
-)
+    /** How these rows pin to the top while their section scrolls; null pins nothing. */
+    public val sticky: StickyFullWidthRows<T>?,
+) {
+    /** Full-width rows that scroll with the other rows and never pin. */
+    public constructor(
+        isFullWidth: (item: T) -> Boolean,
+        content: @Composable (rowIndex: Int, item: T) -> Unit,
+    ) : this(isFullWidth, content, null)
+}
 
 /** The full-width rows of the table being composed; read only for items of that table. */
 internal val LocalFullWidthRows: ProvidableCompositionLocal<FullWidthRows<Any>?> = compositionLocalOf { null }
