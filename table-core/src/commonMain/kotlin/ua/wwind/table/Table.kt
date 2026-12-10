@@ -964,6 +964,7 @@ private fun <T : Any, C, E> TableBodySection(
                 verticalState = verticalState,
                 horizontalState = horizontalState,
                 enableScrolling = enableScrolling,
+                requestTableFocus = requestTableFocus,
             )
         }
         // Drawn after the pinned headings: one pushed out by the next group slides under this header.

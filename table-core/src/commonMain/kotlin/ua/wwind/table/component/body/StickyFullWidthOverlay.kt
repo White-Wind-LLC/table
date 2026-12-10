@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,8 +15,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.MeasureResult
@@ -27,6 +31,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.launch
 import ua.wwind.table.ColumnSpec
 import ua.wwind.table.DefaultTableItemScope
 import ua.wwind.table.StickyFullWidthRow
@@ -62,8 +67,11 @@ internal fun <T : Any, C, E> StickyFullWidthOverlay(
     verticalState: LazyListState,
     horizontalState: ScrollState,
     enableScrolling: Boolean,
+    requestTableFocus: () -> Unit,
 ) {
     val sticky = model.sticky ?: return
+    val focus = remember { PinnedFocus() }
+    val scope = rememberCoroutineScope()
     val reverseScroll = ScrollableDefaults.reverseDirection(LocalLayoutDirection.current, Orientation.Vertical, false)
     SubcomposeLayout(
         modifier =
@@ -75,28 +83,76 @@ internal fun <T : Any, C, E> StickyFullWidthOverlay(
         val info = verticalState.layoutInfo
         val rows = visibleRows(model, info)
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else scrolledContentWidth(horizontalState)
+        // A heading that goes away with the focus inside it would take the keyboard with it.
+        val onShown = { slots: List<Any> ->
+            if (focus.isLostWith(slots)) scope.launch { requestTableFocus() }
+        }
         when (sticky) {
             is StickyFullWidthRows.Stacked -> {
-                measureStacked(model, rows, info.viewportSize.height, width) { row ->
-                    PinnedRowCopy(model, row, visibleColumns, state, colors, customization, tableData, horizontalState)
+                measureStacked(model, rows, info.viewportSize.height, width, onShown) { row ->
+                    Box(Modifier.onFocusChanged { focus.track(row, it.hasFocus) }) {
+                        PinnedRowCopy(
+                            model,
+                            row,
+                            visibleColumns,
+                            state,
+                            colors,
+                            customization,
+                            tableData,
+                            horizontalState,
+                        )
+                    }
                 }
             }
 
             is StickyFullWidthRows.Merged -> {
-                measureMerged(model, rows, width) { headings ->
-                    MergedHeader(sticky, headings, state, colors, horizontalState)
+                measureMerged(model, rows, width, onShown) { headings ->
+                    Box(Modifier.onFocusChanged { focus.track(MergedSlot, it.hasFocus) }) {
+                        MergedHeader(sticky, headings, state, colors, horizontalState)
+                    }
                 }
             }
         }
     }
 }
 
-/** Lays the stack out: one [copy] per pinned heading, each in its slot or pushed up out of it. */
+/**
+ * Which pinned heading holds the keyboard focus. A heading leaves when its section scrolls away, and
+ * the focus inside it would be lost with it: the overlay then hands the focus back to the table.
+ */
+private class PinnedFocus {
+    private var slot: Any? = null
+
+    fun track(
+        slot: Any,
+        focused: Boolean,
+    ) {
+        if (focused) {
+            this.slot = slot
+        } else if (this.slot == slot) {
+            this.slot = null
+        }
+    }
+
+    /** True, once, when the heading holding the focus is not among the [shown] ones. */
+    fun isLostWith(shown: List<Any>): Boolean {
+        val lost = slot != null && slot !in shown
+        if (lost) slot = null
+        return lost
+    }
+}
+
+/**
+ * Lays the stack out: one [copy] per pinned heading, each in its slot or pushed up out of it.
+ * [onShown] hears which headings are pinned in this pass, before the others are let go.
+ */
+@Suppress("LongParameterList")
 private fun SubcomposeMeasureScope.measureStacked(
     model: StickyRowsModel,
     rows: List<RowBox>,
     viewportHeight: Int,
     width: Int,
+    onShown: (slots: List<Any>) -> Unit,
     copy: @Composable (row: Int) -> Unit,
 ): MeasureResult {
     val pinned =
@@ -108,6 +164,7 @@ private fun SubcomposeMeasureScope.measureStacked(
             startsGroup = model::startsGroup,
             heightOf = model::slotHeight,
         )
+    onShown(pinned.map { it.heading.rowIndex })
     val copyConstraints = Constraints(maxWidth = width)
     val copies =
         pinned.map { heading ->
@@ -132,6 +189,7 @@ private fun SubcomposeMeasureScope.measureMerged(
     model: StickyRowsModel,
     rows: List<RowBox>,
     width: Int,
+    onShown: (slots: List<Any>) -> Unit,
     header: @Composable (headings: ImmutableList<StickyFullWidthRow<Any>>) -> Unit,
 ): MeasureResult {
     val top = model.groupHeaderPx
@@ -141,6 +199,7 @@ private fun SubcomposeMeasureScope.measureMerged(
         headingsAt(edge)
             .mapNotNull { ref -> model.peek(ref.rowIndex)?.let { StickyFullWidthRow(ref.rowIndex, it, ref.level) } }
             .toImmutableList()
+    onShown(if (headings.isEmpty()) emptyList() else listOf(MergedSlot))
     if (headings.isEmpty()) return layout(width, 0) {}
 
     val placeables = subcompose(MergedSlot) { header(headings) }.map { it.measure(Constraints(maxWidth = width)) }

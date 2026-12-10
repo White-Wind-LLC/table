@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
@@ -131,6 +132,9 @@ internal class HeadingProbe {
         checkNotNull(find(row, isPinned = false)) { "row $row is not on screen" }.positionInRoot().y.roundToInt()
 
     fun hasInline(row: Int): Boolean = find(row, isPinned = false) != null
+
+    /** How many times [row] is on screen, as a row or as a pinned copy. */
+    fun copiesOf(row: Int): Int = entries.values.count { it.row == row && it.coordinates.isAttached }
 }
 
 /**
@@ -275,15 +279,21 @@ internal fun StickyTable(
     }
 }
 
-/** Full-width rows for every [TreeRow] with a level, drawn by [ProbedHeading]. */
+/** Full-width rows for every [TreeRow] with a level, drawn by [ProbedHeading] and then [extra]. */
 internal fun probedRows(
     probe: HeadingProbe,
     sticky: StickyFullWidthRows<TreeRow>?,
     heightOf: (TreeRow) -> Dp = { ROW_HEIGHT },
+    extra: @Composable (rowIndex: Int) -> Unit = {},
 ): FullWidthRows<TreeRow> =
     FullWidthRows(
         isFullWidth = { it.level != null },
-        content = { rowIndex, item -> ProbedHeading(rowIndex, item, probe, heightOf(item)) },
+        content = { rowIndex, item ->
+            Box {
+                ProbedHeading(rowIndex, item, probe, heightOf(item))
+                Box(Modifier.padding(start = 100.dp)) { extra(rowIndex) }
+            }
+        },
         sticky = sticky,
     )
 
@@ -353,6 +363,9 @@ internal fun ComposeUiTest.mountSticky(
     groupBy: Boolean = false,
     onRowClick: ((TreeRow) -> Unit)? = null,
     focusBody: Boolean = false,
+    embedded: Boolean = false,
+    rowBlocks: RowBlocks<TreeRow>? = null,
+    headingExtra: @Composable (rowIndex: Int) -> Unit = {},
 ): MountedSticky {
     val probe = HeadingProbe()
     val verticalState = LazyListState()
@@ -362,7 +375,7 @@ internal fun ComposeUiTest.mountSticky(
     lateinit var scope: CoroutineScope
     setContent {
         scope = rememberCoroutineScope()
-        val fullWidthRows = remember { probedRows(probe, sticky(probe), heightOf) }
+        val fullWidthRows = remember { probedRows(probe, sticky(probe), heightOf, headingExtra) }
         CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
             Column {
                 Box(Modifier.size(1.dp).focusRequester(before).focusable())
@@ -374,6 +387,8 @@ internal fun ComposeUiTest.mountSticky(
                     settings = settings,
                     groupBy = groupBy,
                     onRowClick = onRowClick,
+                    embedded = embedded,
+                    rowBlocks = rowBlocks,
                     onState = { state = it },
                 )
             }
@@ -386,14 +401,15 @@ internal fun ComposeUiTest.mountSticky(
         // The header, then the body.
         repeat(2) { press(Key.Tab) }
     }
-    // The list is the only thing here that scrolls vertically: its node is the rows area.
+    // The list is the only thing here that scrolls vertically: its node is the rows area. An embedded
+    // table has none.
     val rowsTop =
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             .fetchSemanticsNodes()
-            .first()
-            .boundsInRoot
-            .top
-            .roundToInt()
+            .firstOrNull()
+            ?.boundsInRoot
+            ?.top
+            ?.roundToInt() ?: 0
     return MountedSticky(probe, verticalState, horizontalState, rowsTop, pitch(), { state }, { scope })
 }
 
