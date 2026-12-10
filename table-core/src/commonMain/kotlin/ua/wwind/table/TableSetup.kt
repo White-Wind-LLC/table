@@ -193,6 +193,28 @@ internal fun <T : Any> KeepRowHasCellsCurrent(
     }
 }
 
+/**
+ * Keeps [TableState.topInsetForRow] and [TableState.rowTopOffset] answering from [model], so that
+ * scrolling a row into view stops below the pinned headers. Like [KeepRowHasCellsCurrent], a hoisted
+ * [state] gets its defaults back when the table leaves the composition.
+ */
+@Composable
+internal fun KeepTopInsetCurrent(
+    state: TableState<*>,
+    model: StickyRowsModel?,
+) {
+    SideEffect {
+        state.topInsetForRow = model?.let { it::topInsetFor } ?: { 0 }
+        state.rowTopOffset = model?.let { it::rowTopOffset } ?: { 0 }
+    }
+    DisposableEffect(state) {
+        onDispose {
+            state.topInsetForRow = { 0 }
+            state.rowTopOffset = { 0 }
+        }
+    }
+}
+
 /** Says once, to the developer, that pinning is off for as long as row blocks are in use. */
 @Composable
 private fun WarnStickyRowsWithRowBlocks(misused: Boolean) {
@@ -202,9 +224,9 @@ private fun WarnStickyRowsWithRowBlocks(misused: Boolean) {
 }
 
 /**
- * The rows model pinned full-width headings are laid out from, or null when nothing pins: no
- * [FullWidthRows.sticky], an embedded table (it has no viewport), active row blocks (a lazy item
- * then holds several rows) or the row-reorder lock.
+ * The rows model pinned headers are laid out from, or null when nothing pins: an embedded table (it
+ * has no viewport), the row-reorder lock, or neither `groupBy` nor [FullWidthRows.sticky]. Full-width
+ * rows do not pin while row blocks are active: a lazy item then holds several rows.
  *
  * [peekItemAt] reads a row without loading it; without one [itemAt] does. The grouped column, if it
  * is among [visibleColumns], matters twice: a group boundary closes every heading, and the sticky
@@ -226,21 +248,22 @@ internal fun <T : Any, C, E> rememberStickyRowsModel(
     val rowBlocksActive = rowBlocks != null
     WarnStickyRowsWithRowBlocks(misused = sticky != null && rowBlocksActive)
     val mergedHeaderHeight = remember { mutableIntStateOf(0) }
-    val off = embedded || rowBlocksActive || state.settings.isInteractionLockByRowReorderEnabled
-    if (fullWidthRows == null || sticky == null || off) return null
+    val pinned = sticky.takeUnless { rowBlocksActive }
+    val groupSpec = state.groupBy?.let { groupKey -> visibleColumns.firstOrNull { it.key == groupKey } }
+    val off = embedded || state.settings.isInteractionLockByRowReorderEnabled
+    if (off || (pinned == null && groupSpec == null)) return null
 
     val peek = peekItemAt ?: itemAt
-    val groupSpec = state.groupBy?.let { groupKey -> visibleColumns.firstOrNull { it.key == groupKey } }
     val density = LocalDensity.current
     val dimensions = state.effectiveDimensions
     val rowHeightPx = with(density) { dimensions.rowHeight.roundToPx() }
     val dividerPx = if (state.settings.showRowDividers) with(density) { dimensions.dividerThickness.roundToPx() } else 0
-    return remember(state, fullWidthRows, peek, itemsCount, groupSpec, rowHeightPx, dividerPx) {
+    return remember(state, fullWidthRows, pinned, peek, itemsCount, groupSpec, rowHeightPx, dividerPx) {
         // Read only for this table's items, which are T, so erasing T is safe.
         @Suppress("UNCHECKED_CAST")
         StickyRowsModel(
-            sticky = sticky as StickyFullWidthRows<Any>,
-            fullWidthRows = fullWidthRows as FullWidthRows<Any>,
+            sticky = pinned as StickyFullWidthRows<Any>?,
+            fullWidthRows = fullWidthRows as FullWidthRows<Any>?,
             peek = peek,
             itemsCount = itemsCount,
             groupValueOf = groupSpec?.let { spec -> { item -> spec.valueOf(item as T) } },

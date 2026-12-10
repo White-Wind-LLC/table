@@ -63,6 +63,7 @@ internal fun <T : Any, C, E> StickyFullWidthOverlay(
     horizontalState: ScrollState,
     enableScrolling: Boolean,
 ) {
+    val sticky = model.sticky ?: return
     val reverseScroll = ScrollableDefaults.reverseDirection(LocalLayoutDirection.current, Orientation.Vertical, false)
     SubcomposeLayout(
         modifier =
@@ -74,7 +75,7 @@ internal fun <T : Any, C, E> StickyFullWidthOverlay(
         val info = verticalState.layoutInfo
         val rows = visibleRows(model, info)
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else scrolledContentWidth(horizontalState)
-        when (val sticky = model.sticky) {
+        when (sticky) {
             is StickyFullWidthRows.Stacked -> {
                 measureStacked(model, rows, info.viewportSize.height, width) { row ->
                     PinnedRowCopy(model, row, visibleColumns, state, colors, customization, tableData, horizontalState)

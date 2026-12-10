@@ -283,6 +283,7 @@ public fun <T : Any, C, E> EditableTable(
             embedded = embedded,
             rowBlocks = activeBlocks,
         )
+    KeepTopInsetCurrent(state, stickyRows)
 
     CompositionLocalProvider(
         LocalTableState provides state,
@@ -952,7 +953,7 @@ private fun <T : Any, C, E> TableBodySection(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (stickyRows != null) {
+        if (stickyRows?.sticky != null) {
             StickyFullWidthOverlay(
                 model = stickyRows,
                 visibleColumns = visibleColumns,

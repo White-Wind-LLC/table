@@ -10,6 +10,8 @@ import ua.wwind.table.StickyFullWidthRows
  * What pinning reads about the rows of one table: levels, group boundaries and heights. The overlay
  * lays the pinned headings out from it, and keyboard scrolling asks it how much they cover.
  *
+ * Without [sticky] it describes a table whose only pinned header is the `groupBy` one.
+ *
  * Rows are read through [peek], which never asks a lazy source to load one. Rebuilt by the table
  * root when an input changes; [mergedHeaderHeight] outlives a rebuild so the merged header keeps its
  * measured height across a data change.
@@ -17,8 +19,8 @@ import ua.wwind.table.StickyFullWidthRows
 @Stable
 @Suppress("LongParameterList")
 internal class StickyRowsModel(
-    val sticky: StickyFullWidthRows<Any>,
-    val fullWidthRows: FullWidthRows<Any>,
+    val sticky: StickyFullWidthRows<Any>?,
+    val fullWidthRows: FullWidthRows<Any>?,
     val peek: (row: Int) -> Any?,
     val itemsCount: Int,
     /** The grouped column's value of an item; null while the table is not grouped. */
@@ -45,8 +47,8 @@ internal class StickyRowsModel(
     fun levelAt(row: Int): Int {
         if (row !in 0 until itemsCount) return ROW_NOT_LOADED
         val item = peek(row) ?: return ROW_NOT_LOADED
-        if (!fullWidthRows.isFullWidth(item)) return ROW_PLAIN
-        return sticky.level(item) ?: ROW_PLAIN
+        val level = sticky?.level?.takeIf { fullWidthRows?.isFullWidth(item) == true }?.invoke(item)
+        return level ?: ROW_PLAIN
     }
 
     /** Whether [row] is the first of its group, drawn under an inline group header. */
@@ -68,7 +70,8 @@ internal class StickyRowsModel(
 
     /** Height the pinned headers cover above [row] once it sits right under them. */
     fun topInsetFor(row: Int): Int {
-        val above = openHeadingsAt(row).filter { it.rowIndex != row }
+        // Without pinned headings there is nothing to walk the rows for.
+        val above = if (sticky == null) emptyList() else openHeadingsAt(row).filter { it.rowIndex != row }
         val headings =
             when {
                 above.isEmpty() -> 0

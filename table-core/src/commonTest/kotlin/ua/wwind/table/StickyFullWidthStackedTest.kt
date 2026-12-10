@@ -37,56 +37,6 @@ import ua.wwind.table.config.TableSettings
 import kotlin.math.roundToInt
 import kotlin.test.Test
 
-/** A mounted table with its probe; [rowsTop] is the top of the rows area in root pixels. */
-internal class MountedSticky(
-    val probe: HeadingProbe,
-    val verticalState: LazyListState,
-    val horizontalState: ScrollState,
-    val rowsTop: Int,
-) {
-    /** Tops of the pinned copies relative to the rows area, as (row, top). */
-    fun pinnedTops(): List<Pair<Int, Int>> = probe.pinnedRows().map { it to probe.pinnedTop(it) - rowsTop }
-}
-
-/** Mounts a tree and reads where the rows area starts from a heading on screen. */
-@OptIn(ExperimentalTestApi::class)
-@Suppress("LongParameterList")
-internal fun ComposeUiTest.mountSticky(
-    rows: List<TreeRow>,
-    sticky: (HeadingProbe) -> StickyFullWidthRows<TreeRow>?,
-    settings: TableSettings = TableSettings(),
-    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
-    heightOf: (TreeRow) -> Dp = { ROW_HEIGHT },
-    groupBy: Boolean = false,
-    onRowClick: ((TreeRow) -> Unit)? = null,
-): MountedSticky {
-    val probe = HeadingProbe()
-    val verticalState = LazyListState()
-    val horizontalState = ScrollState(0)
-    setContent {
-        val fullWidthRows = remember { probedRows(probe, sticky(probe), heightOf) }
-        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-            StickyTable(
-                rows = rows,
-                fullWidthRows = fullWidthRows,
-                verticalState = verticalState,
-                horizontalState = horizontalState,
-                settings = settings,
-                groupBy = groupBy,
-                onRowClick = onRowClick,
-            )
-        }
-    }
-    waitForIdle()
-    val rowsTop =
-        runOnIdle {
-            val heading = verticalState.layoutInfo.visibleItemsInfo.first { probe.hasInline(it.index) }
-            // With grouping the row sits under its inline group header, which the tests account for themselves.
-            probe.inlineTop(heading.index) - heading.offset
-        }
-    return MountedSticky(probe, verticalState, horizontalState, rowsTop)
-}
-
 internal val stackedByLevel: (HeadingProbe) -> StickyFullWidthRows<TreeRow> =
     { StickyFullWidthRows.Stacked { it.level } }
 

@@ -126,6 +126,16 @@ public class TableState<C>
         internal var rowHasCells: (row: Int) -> Boolean = { true }
 
         /**
+         * Height the pinned headers (the sticky group header, pinned full-width headings) cover above
+         * a row once it sits right under them. Kept current by the table root, like [rowHasCells], and
+         * read only while scrolling a row into view, so a plain field.
+         */
+        internal var topInsetForRow: (row: Int) -> Int = { 0 }
+
+        /** Distance from the top of a row's lazy item to the row itself: its inline group header. */
+        internal var rowTopOffset: (row: Int) -> Int = { 0 }
+
+        /**
          * The full-width row that holds focus, as a token of its composition, or null. While set, the
          * body's key handler leaves keys to the controls inside that row. Set and cleared by the row
          * itself, and cleared when it leaves the composition; read only by key handlers, so a plain field.

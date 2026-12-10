@@ -2,7 +2,9 @@ package ua.wwind.table
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -10,22 +12,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CoroutineScope
 import ua.wwind.table.config.TableDefaults
 import ua.wwind.table.config.TableSettings
 import ua.wwind.table.state.TableState
@@ -70,6 +85,9 @@ internal class HeadingProbe {
 
     /** Clicks on a heading's button: the row and whether the pinned copy took it. */
     val clicks = mutableListOf<Pair<Int, Boolean>>()
+
+    /** What the app does on a click of a heading's button, a collapse toggle for example. */
+    var onClick: (row: Int) -> Unit = {}
 
     fun record(
         token: Any,
@@ -136,7 +154,12 @@ internal fun ProbedHeading(
             .onGloballyPositioned { probe.record(token, rowIndex, isPinned, it) },
     ) {
         // A button at the start; the rest of the heading takes no input of its own.
-        Box(Modifier.size(80.dp, height).clickable { probe.clicks += rowIndex to isPinned }) { Text(item.label) }
+        Box(
+            Modifier.size(80.dp, height).clickable {
+                probe.clicks += rowIndex to isPinned
+                probe.onClick(rowIndex)
+            },
+        ) { Text(item.label) }
     }
 }
 
@@ -276,5 +299,119 @@ internal fun ComposeUiTest.scrollBodyTo(
 ) {
     val pitch = pitch()
     runOnIdle { verticalState.requestScrollToItem(px / pitch, px % pitch) }
+    waitForIdle()
+}
+
+/** A mounted table with its probes; [rowsTop] is the top of the rows area in root pixels. */
+internal class MountedSticky(
+    val probe: HeadingProbe,
+    val verticalState: LazyListState,
+    val horizontalState: ScrollState,
+    val rowsTop: Int,
+    private val rowPitch: Int,
+    private val stateOf: () -> TableState<String>,
+    private val scopeOf: () -> CoroutineScope,
+) {
+    val state: TableState<String> get() = stateOf()
+    val scope: CoroutineScope get() = scopeOf()
+
+    /** Tops of the pinned copies relative to the rows area, as (row, top). */
+    fun pinnedTops(): List<Pair<Int, Int>> = probe.pinnedRows().map { it to probe.pinnedTop(it) - rowsTop }
+
+    /** How far down the rows area the pinned copies reach, their dividers included; 0 with none. */
+    fun stackBottom(): Int = probe.pinnedRows().maxOfOrNull { probe.pinnedTop(it) - rowsTop + rowPitch } ?: 0
+
+    /** Top of the lazy item of [row] relative to the rows area, or null when it is not laid out. */
+    fun itemTop(row: Int): Int? =
+        verticalState.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index == row }
+            ?.offset
+
+    /** Rows whose lazy item lies wholly between [from] and the bottom of the rows area. */
+    fun rowsInView(from: Int): List<Int> {
+        val info = verticalState.layoutInfo
+        return info.visibleItemsInfo
+            .filter { it.offset >= from && it.offset + it.size <= info.viewportSize.height }
+            .map { it.index }
+    }
+
+    val selectedRow: Int? get() = state.selection.selectedCell?.rowIndex
+}
+
+/**
+ * Mounts a tree and reads where the rows area starts. With [focusBody] the table's body holds the
+ * keyboard focus afterwards.
+ */
+@OptIn(ExperimentalTestApi::class)
+@Suppress("LongParameterList")
+internal fun ComposeUiTest.mountSticky(
+    rows: List<TreeRow>,
+    sticky: (HeadingProbe) -> StickyFullWidthRows<TreeRow>?,
+    settings: TableSettings = TableSettings(),
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    heightOf: (TreeRow) -> Dp = { ROW_HEIGHT },
+    groupBy: Boolean = false,
+    onRowClick: ((TreeRow) -> Unit)? = null,
+    focusBody: Boolean = false,
+): MountedSticky {
+    val probe = HeadingProbe()
+    val verticalState = LazyListState()
+    val horizontalState = ScrollState(0)
+    val before = FocusRequester()
+    lateinit var state: TableState<String>
+    lateinit var scope: CoroutineScope
+    setContent {
+        scope = rememberCoroutineScope()
+        val fullWidthRows = remember { probedRows(probe, sticky(probe), heightOf) }
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+            Column {
+                Box(Modifier.size(1.dp).focusRequester(before).focusable())
+                StickyTable(
+                    rows = rows,
+                    fullWidthRows = fullWidthRows,
+                    verticalState = verticalState,
+                    horizontalState = horizontalState,
+                    settings = settings,
+                    groupBy = groupBy,
+                    onRowClick = onRowClick,
+                    onState = { state = it },
+                )
+            }
+        }
+    }
+    waitForIdle()
+    if (focusBody) {
+        runOnIdle { before.requestFocus() }
+        waitForIdle()
+        // The header, then the body.
+        repeat(2) { press(Key.Tab) }
+    }
+    // The list is the only thing here that scrolls vertically: its node is the rows area.
+    val rowsTop =
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNodes()
+            .first()
+            .boundsInRoot
+            .top
+            .roundToInt()
+    return MountedSticky(probe, verticalState, horizontalState, rowsTop, pitch(), { state }, { scope })
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.press(key: Key) {
+    onRoot().performKeyInput { pressKey(key) }
+    waitForIdle()
+}
+
+/** Selects the first cell of [row], as a click on it would. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.select(
+    table: MountedSticky,
+    row: Int,
+) {
+    runOnIdle {
+        table.state.selection.selectCell(row, "label")
+        table.state.selection.focusRow(row)
+    }
     waitForIdle()
 }
