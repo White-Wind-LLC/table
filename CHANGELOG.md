@@ -9,6 +9,11 @@ All notable changes to this project will be documented in this file.
   after it, and report it through `onValueChange`. Space still toggles the row's selection.
 - Added: `rememberEditCellInitialInput()`, the text typed to start editing the cell, for custom editors that hold
   their own text. See the cell editing guide.
+- Fixed: the libraries no longer pull in the deprecated
+  `org.jetbrains.compose.components:components-ui-tooling-preview`. Its klib shares the name `library` with
+  `components-resources`, so a project using Compose resources got a duplicate `unique_name=library_commonMain`
+  warning in every metadata compilation. A project that used `@Preview` through this library adds
+  `org.jetbrains.compose.ui:ui-tooling-preview` itself.
 
 ### 3.12.0 — 2026-12-09
 
