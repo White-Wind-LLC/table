@@ -37,6 +37,10 @@ internal class StickyRowsModel(
             mergedHeaderHeight.intValue = value
         }
 
+    /** Height to take the merged header for: the measured one, or one row until it has been laid out. */
+    val mergedEdgePx: Int
+        get() = mergedHeaderPx.takeIf { it > 0 } ?: (rowHeightPx + dividerPx)
+
     /** The level of [row] when it is a heading, else [ROW_PLAIN], or [ROW_NOT_LOADED]. */
     fun levelAt(row: Int): Int {
         if (row !in 0 until itemsCount) return ROW_NOT_LOADED
@@ -69,7 +73,7 @@ internal class StickyRowsModel(
             when {
                 above.isEmpty() -> 0
                 sticky is StickyFullWidthRows.Stacked -> above.sumOf { slotHeight(it.rowIndex) }
-                else -> mergedHeaderPx.takeIf { it > 0 } ?: (rowHeightPx + dividerPx)
+                else -> mergedEdgePx
             }
         return groupHeaderPx + headings
     }

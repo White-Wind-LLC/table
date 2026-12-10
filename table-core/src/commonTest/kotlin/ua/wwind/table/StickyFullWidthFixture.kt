@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -136,6 +137,56 @@ internal fun ProbedHeading(
     ) {
         // A button at the start; the rest of the heading takes no input of its own.
         Box(Modifier.size(80.dp, height).clickable { probe.clicks += rowIndex to isPinned }) { Text(item.label) }
+    }
+}
+
+/** What the app's merged header was last asked to draw, and where it is. */
+internal class MergedProbe {
+    private var headings: List<StickyFullWidthRow<TreeRow>> = emptyList()
+    private var coordinates: LayoutCoordinates? = null
+    var clicks = 0
+
+    fun record(headings: List<StickyFullWidthRow<TreeRow>>) {
+        this.headings = headings
+    }
+
+    fun place(coordinates: LayoutCoordinates?) {
+        this.coordinates = coordinates
+    }
+
+    val isShown: Boolean get() = coordinates?.isAttached == true
+
+    /** The headings the header lists, outermost first; empty while it is not shown. */
+    fun listed(): List<StickyFullWidthRow<TreeRow>> = if (isShown) headings else emptyList()
+
+    fun rows(): List<Int> = listed().map { it.rowIndex }
+
+    fun bounds(): Rect = checkNotNull(coordinates) { "the merged header is not shown" }.boundsInRoot()
+
+    fun top(): Int =
+        checkNotNull(coordinates) { "the merged header is not shown" }
+            .positionInRoot()
+            .y
+            .roundToInt()
+}
+
+/**
+ * Merged header content that reports what it lists and where it is: a button with the labels, then
+ * a plain stretch. It is [lineHeight] tall per listed heading, so its height follows its content.
+ */
+@Composable
+internal fun ProbedMergedHeader(
+    headings: ImmutableList<StickyFullWidthRow<TreeRow>>,
+    probe: MergedProbe,
+    lineHeight: Dp = ROW_HEIGHT,
+) {
+    SideEffect { probe.record(headings) }
+    DisposableEffect(probe) { onDispose { probe.place(null) } }
+    val height = lineHeight * headings.size
+    Row(Modifier.fillMaxWidth().height(height).onGloballyPositioned { probe.place(it) }) {
+        Box(Modifier.size(80.dp, height).clickable { probe.clicks++ }) {
+            Text(headings.joinToString(" > ") { it.item.label })
+        }
     }
 }
 

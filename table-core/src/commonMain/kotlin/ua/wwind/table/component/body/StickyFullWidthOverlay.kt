@@ -7,35 +7,46 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.SubcomposeMeasureScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import ua.wwind.table.ColumnSpec
 import ua.wwind.table.DefaultTableItemScope
+import ua.wwind.table.StickyFullWidthRow
 import ua.wwind.table.StickyFullWidthRows
 import ua.wwind.table.config.TableColors
 import ua.wwind.table.config.TableCustomization
 import ua.wwind.table.config.currentTableColors
+import ua.wwind.table.sign
 import ua.wwind.table.state.TableState
 
 /**
- * The pinned full-width headings of [model], drawn over the top of the rows area.
+ * The pinned full-width headings of [model], drawn over the top of the rows area: a stack of row
+ * copies or the app's one merged header.
  *
  * What is pinned is worked out while measuring, from the list's layout of the same frame, and the
- * copies are composed there: a copy shows up in the frame its row passes the slot, not one later.
+ * content is composed there: a copy shows up in the frame its row passes the slot, not one later.
  * Measuring also runs after the table has recomposed, so a list that shrank is never read at a row
  * it no longer has.
  *
- * The copies are a second view of rows the list already holds, so screen readers do not see them.
+ * The headings are a second view of rows the list already holds, so screen readers do not see them.
  * They sit above the list, which is a sibling and so gets none of their pointer events: the overlay
  * scrolls the list itself for a wheel or a drag over a pinned heading.
  */
@@ -52,7 +63,6 @@ internal fun <T : Any, C, E> StickyFullWidthOverlay(
     horizontalState: ScrollState,
     enableScrolling: Boolean,
 ) {
-    if (model.sticky !is StickyFullWidthRows.Stacked) return
     val reverseScroll = ScrollableDefaults.reverseDirection(LocalLayoutDirection.current, Orientation.Vertical, false)
     SubcomposeLayout(
         modifier =
@@ -62,33 +72,84 @@ internal fun <T : Any, C, E> StickyFullWidthOverlay(
                 .scrollable(verticalState, Orientation.Vertical, enableScrolling, reverseScroll),
     ) { constraints ->
         val info = verticalState.layoutInfo
-        val pinned =
-            stackedPinned(
-                rows = visibleRows(model, info),
-                topInset = model.groupHeaderPx,
-                viewportHeight = info.viewportSize.height,
-                levelAt = model::levelAt,
-                startsGroup = model::startsGroup,
-                heightOf = model::slotHeight,
-            )
+        val rows = visibleRows(model, info)
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else scrolledContentWidth(horizontalState)
-        val copyConstraints = Constraints(maxWidth = width)
-        val copies =
-            pinned.map { heading ->
-                val row = heading.heading.rowIndex
-                subcompose(row) {
+        when (val sticky = model.sticky) {
+            is StickyFullWidthRows.Stacked -> {
+                measureStacked(model, rows, info.viewportSize.height, width) { row ->
                     PinnedRowCopy(model, row, visibleColumns, state, colors, customization, tableData, horizontalState)
-                }.map { it.measure(copyConstraints) }
+                }
             }
-        val height = pinned.maxOfOrNull { it.top + it.height } ?: 0
-        layout(width, height.coerceAtLeast(0)) {
-            copies.forEachIndexed { depth, placeables ->
-                // An outer heading covers the deeper one sliding out under it.
-                placeables.forEach { it.place(0, pinned[depth].top, zIndex = -depth.toFloat()) }
+
+            is StickyFullWidthRows.Merged -> {
+                measureMerged(model, rows, width) { headings ->
+                    MergedHeader(sticky, headings, state, colors, horizontalState)
+                }
             }
         }
     }
 }
+
+/** Lays the stack out: one [copy] per pinned heading, each in its slot or pushed up out of it. */
+private fun SubcomposeMeasureScope.measureStacked(
+    model: StickyRowsModel,
+    rows: List<RowBox>,
+    viewportHeight: Int,
+    width: Int,
+    copy: @Composable (row: Int) -> Unit,
+): MeasureResult {
+    val pinned =
+        stackedPinned(
+            rows = rows,
+            topInset = model.groupHeaderPx,
+            viewportHeight = viewportHeight,
+            levelAt = model::levelAt,
+            startsGroup = model::startsGroup,
+            heightOf = model::slotHeight,
+        )
+    val copyConstraints = Constraints(maxWidth = width)
+    val copies =
+        pinned.map { heading ->
+            val row = heading.heading.rowIndex
+            subcompose(row) { copy(row) }.map { it.measure(copyConstraints) }
+        }
+    val height = pinned.maxOfOrNull { it.top + it.height } ?: 0
+    return layout(width, height.coerceAtLeast(0)) {
+        copies.forEachIndexed { depth, placeables ->
+            // An outer heading covers the deeper one sliding out under it.
+            placeables.forEach { it.placeRelative(0, pinned[depth].top, zIndex = -depth.toFloat()) }
+        }
+    }
+}
+
+/**
+ * Lays the merged [header] out under the sticky group header, listing the headings open at its
+ * bottom edge. That edge comes from the height the header had when it was last measured; the height
+ * it has now is stored for the next pass, which settles what a taller or shorter header lists.
+ */
+private fun SubcomposeMeasureScope.measureMerged(
+    model: StickyRowsModel,
+    rows: List<RowBox>,
+    width: Int,
+    header: @Composable (headings: ImmutableList<StickyFullWidthRow<Any>>) -> Unit,
+): MeasureResult {
+    val top = model.groupHeaderPx
+    val headingsAt = { edge: Int -> mergedHeadings(rows, top, edge, model::levelAt, model::startsGroup) }
+    val edge = top + model.mergedEdgePx
+    val headings =
+        headingsAt(edge)
+            .mapNotNull { ref -> model.peek(ref.rowIndex)?.let { StickyFullWidthRow(ref.rowIndex, it, ref.level) } }
+            .toImmutableList()
+    if (headings.isEmpty()) return layout(width, 0) {}
+
+    val placeables = subcompose(MergedSlot) { header(headings) }.map { it.measure(Constraints(maxWidth = width)) }
+    val height = placeables.maxOfOrNull { it.height } ?: 0
+    val settled = stableMergedEdge(previous = edge, measured = top + height, headingsAt = headingsAt) - top
+    if (settled != model.mergedHeaderPx) model.mergedHeaderPx = settled
+    return layout(width, top + height) { placeables.forEach { it.placeRelative(0, top) } }
+}
+
+private object MergedSlot
 
 /**
  * Width of the content the table scrolls horizontally, which measures this layout unbounded. A copy
@@ -154,6 +215,45 @@ private fun <T : Any, C, E> PinnedRowCopy(
                 requestTableFocus = {},
                 horizontalState = horizontalState,
             )
+        }
+        if (state.settings.showRowDividers) {
+            HorizontalDivider(
+                thickness = state.effectiveDimensions.dividerThickness,
+                color = currentTableColors().dividerColor,
+            )
+        }
+    }
+}
+
+/**
+ * The app's merged header for [headings]: as wide as the viewport and keeping still against the
+ * horizontal scroll, on a surface of the row colour that also takes the clicks its content leaves.
+ */
+@Composable
+private fun <C> MergedHeader(
+    sticky: StickyFullWidthRows.Merged<Any>,
+    headings: ImmutableList<StickyFullWidthRow<Any>>,
+    state: TableState<C>,
+    colors: TableColors,
+    horizontalState: ScrollState,
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    val viewportPx = horizontalState.viewportSize
+    val viewportWidth = if (viewportPx > 0) with(LocalDensity.current) { viewportPx.toDp() } else state.tableWidth
+    Column(
+        Modifier
+            .width(viewportWidth)
+            .graphicsLayer { translationX = layoutDirection.sign(horizontalState.value.toFloat()) },
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = state.effectiveDimensions.rowHeight)
+                    .then(rememberTableKeysOwner(state)),
+            color = colors.rowContainerColor,
+        ) {
+            sticky.content(headings)
         }
         if (state.settings.showRowDividers) {
             HorizontalDivider(

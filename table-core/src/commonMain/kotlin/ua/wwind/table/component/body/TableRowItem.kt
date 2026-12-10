@@ -471,14 +471,7 @@ private fun <T : Any, C> FullWidthRow(
     val density = LocalDensity.current
     val viewportPx = horizontalState.viewportSize
     val viewportWidth = if (viewportPx > 0) with(density) { viewportPx.toDp() } else state.tableWidth
-    // While focus is inside this row the table leaves keys to its controls. A token, not the index,
-    // marks the row: the index shifts while it holds focus when rows are added or removed above it.
-    // Losing focus clears the mark; leaving the composition clears it too, in case no focus event
-    // comes with the removal.
-    val focusToken = remember { Any() }
-    DisposableEffect(state) {
-        onDispose { if (state.fullWidthRowFocusOwner === focusToken) state.fullWidthRowFocusOwner = null }
-    }
+    val keysOwner = rememberTableKeysOwner(state)
     Box(
         modifier =
             Modifier
@@ -486,18 +479,34 @@ private fun <T : Any, C> FullWidthRow(
                 .heightIn(min = minHeight)
                 .then(modifier)
                 .onGloballyPositioned { coordinates -> state.updateRowHeight(index, coordinates.size.height) }
-                .onFocusChanged { focus ->
-                    if (focus.hasFocus) {
-                        state.fullWidthRowFocusOwner = focusToken
-                    } else if (state.fullWidthRowFocusOwner === focusToken) {
-                        state.fullWidthRowFocusOwner = null
-                    }
-                }.semantics {
+                .then(keysOwner)
+                .semantics {
                     collectionItemInfo =
                         CollectionItemInfo(rowIndex = index, rowSpan = 1, columnIndex = 0, columnSpan = columnCount)
                 },
     ) {
         fullWidthRows.content(index, item)
+    }
+}
+
+/**
+ * A modifier for content with controls of its own: while focus is inside it the table leaves keys
+ * to them. A token, not a row index, marks the owner: the index shifts while it holds focus when
+ * rows are added or removed above it. Losing focus clears the mark; leaving the composition clears
+ * it too, in case no focus event comes with the removal.
+ */
+@Composable
+internal fun <C> rememberTableKeysOwner(state: TableState<C>): Modifier {
+    val focusToken = remember { Any() }
+    DisposableEffect(state) {
+        onDispose { if (state.fullWidthRowFocusOwner === focusToken) state.fullWidthRowFocusOwner = null }
+    }
+    return Modifier.onFocusChanged { focus ->
+        if (focus.hasFocus) {
+            state.fullWidthRowFocusOwner = focusToken
+        } else if (state.fullWidthRowFocusOwner === focusToken) {
+            state.fullWidthRowFocusOwner = null
+        }
     }
 }
 

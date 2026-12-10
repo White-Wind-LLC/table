@@ -48,7 +48,7 @@ internal class MountedSticky(
     fun pinnedTops(): List<Pair<Int, Int>> = probe.pinnedRows().map { it to probe.pinnedTop(it) - rowsTop }
 }
 
-/** Mounts a tree whose row 0 is a heading and reads where the rows area starts from it. */
+/** Mounts a tree and reads where the rows area starts from a heading on screen. */
 @OptIn(ExperimentalTestApi::class)
 @Suppress("LongParameterList")
 internal fun ComposeUiTest.mountSticky(
@@ -78,7 +78,13 @@ internal fun ComposeUiTest.mountSticky(
         }
     }
     waitForIdle()
-    return MountedSticky(probe, verticalState, horizontalState, runOnIdle { probe.inlineTop(0) })
+    val rowsTop =
+        runOnIdle {
+            val heading = verticalState.layoutInfo.visibleItemsInfo.first { probe.hasInline(it.index) }
+            // With grouping the row sits under its inline group header, which the tests account for themselves.
+            probe.inlineTop(heading.index) - heading.offset
+        }
+    return MountedSticky(probe, verticalState, horizontalState, rowsTop)
 }
 
 internal val stackedByLevel: (HeadingProbe) -> StickyFullWidthRows<TreeRow> =
