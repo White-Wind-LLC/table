@@ -44,6 +44,7 @@ public fun <E : Enum<E>, FILTER> FormatDialogDesignTab(
             },
             modifier = Modifier.fillMaxWidth(),
             strings = strings,
+            scrollbarRenderer = scrollbarRenderer,
         )
         FormatColorField(
             color = item.cellStyle.contentColor?.toColor(),
@@ -80,6 +81,7 @@ public fun <E : Enum<E>, FILTER> FormatDialogDesignTab(
             },
             modifier = Modifier.fillMaxWidth(),
             strings = strings,
+            scrollbarRenderer = scrollbarRenderer,
         )
         FormatDropdownField(
             currentValue = item.cellStyle.horizontal,
@@ -93,6 +95,7 @@ public fun <E : Enum<E>, FILTER> FormatDialogDesignTab(
             },
             modifier = Modifier.fillMaxWidth(),
             strings = strings,
+            scrollbarRenderer = scrollbarRenderer,
         )
     }
 }

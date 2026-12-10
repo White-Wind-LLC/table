@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import ua.wwind.table.component.TableTextField
 import ua.wwind.table.component.TableTextFieldDefaults
+import ua.wwind.table.component.verticalScrollIndicator
 
 /** Option lists longer than this get a search field when a [FilterDropdownAnyField] search placeholder is set. */
 internal const val OPTIONS_SEARCH_THRESHOLD: Int = 8
@@ -94,9 +96,16 @@ public fun FilterDropdownAnyField(
             contentPadding = contentPadding,
             showBorder = showBorder,
         )
+        val menuScroll = rememberScrollState()
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            modifier =
+                Modifier.verticalScrollIndicator(
+                    state = menuScroll,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                ),
+            scrollState = menuScroll,
         ) {
             val showSearch = searchPlaceholder != null && values.size > OPTIONS_SEARCH_THRESHOLD
             val titled = values.map { it to getTitle(it) }

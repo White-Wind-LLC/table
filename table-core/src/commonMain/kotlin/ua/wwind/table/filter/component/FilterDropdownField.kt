@@ -2,12 +2,14 @@ package ua.wwind.table.filter.component
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +24,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.Flow
 import ua.wwind.table.component.TableTextField
 import ua.wwind.table.component.TableTextFieldDefaults
+import ua.wwind.table.component.verticalScrollIndicator
 
 /**
  * Collects a [Flow] in a composable scope, invoking [block] on each emission.
@@ -82,9 +85,16 @@ public fun <E : Enum<E>> FilterDropdownField(
                 ),
             contentPadding = contentPadding,
         )
+        val menuScroll = rememberScrollState()
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            modifier =
+                Modifier.verticalScrollIndicator(
+                    state = menuScroll,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                ),
+            scrollState = menuScroll,
         ) {
             values.forEach { enum ->
                 DropdownMenuItem(

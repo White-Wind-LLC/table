@@ -16,6 +16,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import org.jetbrains.compose.resources.painterResource
+import ua.wwind.table.component.verticalScrollIndicator
 import ua.wwind.table.filter.component.collectAsEffect
+import ua.wwind.table.format.scrollbar.ScrollbarOverlay
+import ua.wwind.table.format.scrollbar.VerticalScrollbarRenderer
 import ua.wwind.table.icon.TableIcons
 import ua.wwind.table.strings.StringProvider
 import ua.wwind.table.strings.UiString
@@ -47,6 +51,7 @@ internal fun <E : Enum<E>> FormatDropdownField(
     label: @Composable (() -> Unit)? = null,
     checked: ((E) -> Boolean)? = null,
     enabled: Boolean = true,
+    scrollbarRenderer: VerticalScrollbarRenderer? = null,
 ) {
     val scrollState = rememberScrollState()
     var expanded by remember { mutableStateOf(false) }
@@ -92,7 +97,16 @@ internal fun <E : Enum<E>> FormatDropdownField(
                     modifier =
                         Modifier
                             .heightIn(max = 240.dp)
-                            .verticalScroll(scrollState),
+                            .then(
+                                if (scrollbarRenderer == null) {
+                                    Modifier.verticalScrollIndicator(
+                                        state = scrollState,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ).verticalScroll(scrollState),
                 ) {
                     values.forEach { enum ->
                         DropdownMenuItem(
@@ -124,6 +138,7 @@ internal fun <E : Enum<E>> FormatDropdownField(
                         )
                     }
                 }
+                scrollbarRenderer?.let { ScrollbarOverlay(it, scrollState) }
             }
         }
     }
