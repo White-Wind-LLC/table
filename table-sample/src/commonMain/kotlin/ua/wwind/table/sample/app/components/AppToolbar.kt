@@ -23,6 +23,8 @@ fun AppToolbar(
     onSettingsClick: () -> Unit,
     pagingDemo: Boolean,
     onPagingDemoChange: (Boolean) -> Unit,
+    treeDemo: Boolean,
+    onTreeDemoChange: (Boolean) -> Unit,
     onNestedFilterDemo: () -> Unit,
     onUnresolvedFilterDemo: () -> Unit,
     modifier: Modifier = Modifier,
@@ -38,7 +40,7 @@ fun AppToolbar(
             fontWeight = FontWeight.Bold,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!pagingDemo) {
+            if (!pagingDemo && !treeDemo) {
                 AssistChip(
                     onClick = onNestedFilterDemo,
                     label = { Text("Nested filter demo") },
@@ -52,6 +54,11 @@ fun AppToolbar(
                 selected = pagingDemo,
                 onClick = { onPagingDemoChange(!pagingDemo) },
                 label = { Text("Paging demo") },
+            )
+            FilterChip(
+                selected = treeDemo,
+                onClick = { onTreeDemoChange(!treeDemo) },
+                label = { Text("Tree demo") },
             )
             IconButton(onClick = onSettingsClick) {
                 Icon(
