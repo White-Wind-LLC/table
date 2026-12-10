@@ -55,6 +55,7 @@ import ua.wwind.table.ReturnFocus
 import ua.wwind.table.TableFilterChipNode
 import ua.wwind.table.TableFilterChipPlacement
 import ua.wwind.table.TableFilterChipStyle
+import ua.wwind.table.component.verticalScrollIndicator
 import ua.wwind.table.filter.component.main.FilterPanelContent
 import ua.wwind.table.filter.component.main.FilterPanelSession
 import ua.wwind.table.filter.data.FilterPath
@@ -196,11 +197,15 @@ private fun <C> TreeView(
     val firstControl = remember { FocusRequester() }
     // Read once: the leaf clears focusLeaf as it takes the focus, which may be before the effect below starts.
     val returningToLeaf = remember { drill.focusLeaf != null }
+    val scroll = rememberScrollState()
     Column(
         modifier =
             Modifier
                 .heightIn(max = 480.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScrollIndicator(
+                    state = scroll,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                ).verticalScroll(scroll)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         tree.Line(rootPath, node, Modifier.focusRequester(firstControl), isTop = true)

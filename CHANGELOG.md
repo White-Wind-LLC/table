@@ -18,6 +18,11 @@ All notable changes to this project will be documented in this file.
   shown or added, a click on a cell scrolled the table to where the column stood when the table was first composed,
   and a cell of a column added later was never scrolled to
   ([#187](https://github.com/White-Wind-LLC/table/issues/187)).
+- Fixed: the filter dropdowns, the filter group popover and the format dialog's dropdowns show a scroll indicator
+  while their options overflow, so options past the bottom edge no longer go unnoticed. The format dialog's
+  dropdowns use the app's `scrollbarRenderer` again, without the crash that removed it
+  ([#175](https://github.com/White-Wind-LLC/table/issues/175)).
+- Added: `Modifier.verticalScrollIndicator(state, color)`, a draw-only scroll thumb that is safe inside menus.
 
 ### 3.12.0 — 2026-12-09
 
