@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
@@ -30,9 +31,12 @@ internal fun <T : Any, C, E> EnsureSelectedCellVisibleEffect(
     val density = LocalDensity.current
     var previousSelectedRowIndex by remember { mutableStateOf<Int?>(null) }
     val motion = currentTableMotion()
+    // The effect outlives a change of the columns: it reads the ones shown when a cell is selected.
+    val currentVisibleColumns by rememberUpdatedState(visibleColumns)
     LaunchedEffect(state, motion) {
         snapshotFlow { state.selection.selectedCell }.collectLatest { cell ->
             if (cell == null) return@collectLatest
+            val visibleColumns = currentVisibleColumns
             val colIndex = visibleColumns.indexOfFirst { it.key == cell.column }
             if (colIndex >= 0) {
                 val prevRow = previousSelectedRowIndex
