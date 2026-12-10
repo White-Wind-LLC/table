@@ -95,6 +95,19 @@ public class TableSelectionState<C>
         }
 
         /**
+         * Drops the focused row and the selected cell, in every [SelectionMode].
+         *
+         * Both are kept by position, so call this when the rows under the same [TableState] are
+         * replaced (a folder opened, a level left): otherwise they point at whatever item now sits at
+         * that position. [checkedIndices] stay, they are the user's picks; an edit in progress is not
+         * ended.
+         */
+        public fun clear() {
+            selectedIndex = null
+            selectedCell = null
+        }
+
+        /**
          * Selects a cell from contexts where the column type is erased. Used by
          * [ua.wwind.table.component.TableCellTextField] when updating the selected cell on focus change.
          */

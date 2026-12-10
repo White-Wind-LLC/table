@@ -9,6 +9,9 @@ All notable changes to this project will be documented in this file.
   after it, and report it through `onValueChange`. Space still toggles the row's selection.
 - Added: `rememberEditCellInitialInput()`, the text typed to start editing the cell, for custom editors that hold
   their own text. See the cell editing guide.
+- Added: `TableSelectionState.clear()` drops the focused row and the selected cell in every selection mode and keeps
+  the checked rows. Call it when you replace the rows under the same `TableState`, so the selection does not land
+  on another item ([#177](https://github.com/White-Wind-LLC/table/issues/177)).
 - Fixed: the libraries no longer pull in the deprecated
   `org.jetbrains.compose.components:components-ui-tooling-preview`. Its klib shares the name `library` with
   `components-resources`, so a project using Compose resources got a duplicate `unique_name=library_commonMain`
