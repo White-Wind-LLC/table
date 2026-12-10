@@ -16,6 +16,9 @@ All notable changes to this project will be documented in this file.
   `EditableTable` changed, and `FullWidthRows` has a new primary constructor (the two-argument one stays).
 - Fixed: a row reached with `↑` or `PageUp` no longer stops under the sticky group header, and a page counts only the
   rows below it. `ensureRowFullyVisible` stops below the pinned headers too.
+- Fixed: the content of a full-width row fills the row. Content shorter than `TableDimensions.rowHeight` was laid
+  out at its own height at the top, so its hover or focus highlight and its click target left a strip of the row
+  uncovered. Content that relied on staying at its own size is now stretched: align what is inside it.
 - Fixed: `ensureRowFullyVisible` and the keyboard bring a row far below into view. The distance was estimated
   without the row dividers and inline group headers, so the row could stay past the bottom edge.
 - Fixed: `PageUp`/`PageDown` take a page by height, not by row count. A row taller than the others, such as the

@@ -146,6 +146,9 @@ fun SectionTree(sections: List<Section>) {
   so a heading never scrolls out of sight.
 - The height is that of the content, at least `TableDimensions.rowHeight`. It is reported like any
   row's height.
+- The content is measured to fill the row: shorter or narrower content is stretched to the row's
+  size, so a background, a click target or a hover highlight on its root covers the whole row. Align
+  what is inside it yourself, e.g. `verticalAlignment = Alignment.CenterVertically` on a `Row`.
 - The table's row style applies as for any row.
 
 **Input**
