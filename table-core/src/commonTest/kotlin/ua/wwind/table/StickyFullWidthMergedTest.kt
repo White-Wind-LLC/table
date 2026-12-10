@@ -7,7 +7,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -152,12 +151,7 @@ class StickyFullWidthMergedTest {
             val table = mountSticky(tree(0, -60), mergedByLevel(merged))
             scrollBodyTo(table.verticalState, 3 * pitch())
             val bounds = runOnIdle { merged.bounds() }
-            onRoot().performMouseInput {
-                moveTo(Offset(bounds.right - 20f, bounds.center.y))
-                scroll(10f)
-            }
-            waitForIdle()
-            assertThat(runOnIdle { table.verticalState.firstVisibleItemIndex }).isGreaterThan(3)
+            assertThat(wheelOver(table, Offset(bounds.right - 20f, bounds.center.y))).isGreaterThan(0)
         }
 
     @Test

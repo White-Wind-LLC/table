@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -415,6 +417,29 @@ internal fun ComposeUiTest.mountSticky(
             ?.roundToInt() ?: 0
     return MountedSticky(probe, verticalState, horizontalState, rowsTop, pitch(), { state }, { scope })
 }
+
+/**
+ * Turns the mouse wheel over [at] and returns how far the body of same-height rows scrolled, in
+ * pixels. The clock is stepped by hand: in a browser a wheel scroll never reports idle to the test.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.wheelOver(
+    table: MountedSticky,
+    at: Offset,
+): Int {
+    val pitch = pitch()
+    val scrolled = { table.verticalState.run { firstVisibleItemIndex * pitch + firstVisibleItemScrollOffset } }
+    val before = runOnIdle { scrolled() }
+    mainClock.autoAdvance = false
+    onRoot().performMouseInput {
+        moveTo(at)
+        scroll(10f)
+    }
+    mainClock.advanceTimeBy(WHEEL_SETTLE_MS)
+    return scrolled() - before
+}
+
+private const val WHEEL_SETTLE_MS = 500L
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.press(key: Key) {

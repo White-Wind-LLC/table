@@ -19,7 +19,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -183,13 +182,7 @@ class StickyFullWidthStackedTest {
             val table = mountSticky(warehouse(), stackedByLevel)
             scrollBodyTo(table.verticalState, 3 * pitch() + 10)
             val bounds = runOnIdle { table.probe.pinnedBounds(1) }
-            val before = runOnIdle { table.verticalState.firstVisibleItemIndex }
-            onRoot().performMouseInput {
-                moveTo(Offset(bounds.right - 20f, bounds.center.y))
-                scroll(10f)
-            }
-            waitForIdle()
-            assertThat(runOnIdle { table.verticalState.firstVisibleItemIndex }).isGreaterThan(before)
+            assertThat(wheelOver(table, Offset(bounds.right - 20f, bounds.center.y))).isGreaterThan(0)
         }
 
     @Test
