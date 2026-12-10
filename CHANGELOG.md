@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-### Unreleased
+### 3.13.0 — 2026-12-11
+
+Sticky full-width rows, typing to start editing a cell, and `TableSelectionState.clear()`, plus scrolling and
+keyboard fixes. Source compatible for calls that name their arguments; recompile libraries that call the table
+functions.
 
 - Added: `StickyFullWidthRows` and `FullWidthRows.sticky`. `Stacked` pins every open level of a tree of headings as
   its own header; `Merged` pins one header you draw from the open headings, e.g. a breadcrumb. Pinned headings take
@@ -45,6 +49,8 @@ All notable changes to this project will be documented in this file.
   dropdowns use the app's `scrollbarRenderer` again, without the crash that removed it
   ([#175](https://github.com/White-Wind-LLC/table/issues/175)).
 - Added: `Modifier.verticalScrollIndicator(state, color)`, a draw-only scroll thumb that is safe inside menus.
+
+Compare: [v3.12.0...v3.13.0](https://github.com/White-Wind-LLC/table/compare/v3.12.0...v3.13.0)
 
 ### 3.12.0 — 2026-12-09
 

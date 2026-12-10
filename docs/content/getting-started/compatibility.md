@@ -4,6 +4,7 @@ The following table lists compatibility information for released library version
 
 | Version | Kotlin | Compose Multiplatform |
 |---------|-------:|----------------------:|
+| 3.13.0  | 2.4.20 |                1.13.0 |
 | 3.12.0  | 2.4.20 |                1.13.0 |
 | 3.11.0  | 2.4.20 |                1.13.0 |
 | 3.10.1  | 2.4.20 |                1.12.0 |
