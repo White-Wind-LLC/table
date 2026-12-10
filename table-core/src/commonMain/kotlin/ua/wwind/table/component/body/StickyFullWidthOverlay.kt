@@ -83,6 +83,9 @@ internal fun <T : Any, C, E> StickyFullWidthOverlay(
         val info = verticalState.layoutInfo
         val rows = visibleRows(model, info)
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else scrolledContentWidth(horizontalState)
+        // Before the table knows its width a heading would be laid out with none, and its height then
+        // says nothing about how much it covers.
+        if (width <= 0) return@SubcomposeLayout layout(0, 0) {}
         // A heading that goes away with the focus inside it would take the keyboard with it.
         val onShown = { slots: List<Any> ->
             if (focus.isLostWith(slots)) scope.launch { requestTableFocus() }
@@ -163,6 +166,8 @@ private fun SubcomposeMeasureScope.measureStacked(
             levelAt = model::levelAt,
             startsGroup = model::startsGroup,
             heightOf = model::slotHeight,
+            reserve = model.stackReservePx,
+            openAt = model::openHeadingsAt,
         )
     onShown(pinned.map { it.heading.rowIndex })
     val copyConstraints = Constraints(maxWidth = width)
@@ -193,7 +198,9 @@ private fun SubcomposeMeasureScope.measureMerged(
     header: @Composable (headings: ImmutableList<StickyFullWidthRow<Any>>) -> Unit,
 ): MeasureResult {
     val top = model.groupHeaderPx
-    val headingsAt = { edge: Int -> mergedHeadings(rows, top, edge, model::levelAt, model::startsGroup) }
+    val headingsAt = { edge: Int ->
+        mergedHeadings(rows, top, edge, model::levelAt, model::startsGroup, model::openHeadingsAt)
+    }
     val edge = top + model.mergedEdgePx
     val headings =
         headingsAt(edge)

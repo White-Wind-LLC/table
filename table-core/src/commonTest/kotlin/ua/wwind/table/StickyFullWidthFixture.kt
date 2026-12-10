@@ -233,7 +233,7 @@ internal fun treeColumns(): ImmutableList<ColumnSpec<TreeRow, String, Unit>> =
         }
     }
 
-/** A 400x320 table of 40 dp rows and 600 dp of columns, so it scrolls both ways. */
+/** A 400 dp wide table, 320 dp tall unless told, of 40 dp rows and 600 dp of columns, so it scrolls both ways. */
 @Composable
 @Suppress("LongParameterList")
 internal fun StickyTable(
@@ -249,6 +249,7 @@ internal fun StickyTable(
     groupBy: Boolean = false,
     rowBlocks: RowBlocks<TreeRow>? = null,
     onRowClick: ((TreeRow) -> Unit)? = null,
+    height: Dp = 320.dp,
     onState: (TableState<String>) -> Unit = {},
 ) {
     val columns = remember { treeColumns() }
@@ -260,7 +261,7 @@ internal fun StickyTable(
         )
     remember(state, groupBy) { if (groupBy) state.groupBy("group") }
     onState(state)
-    Box(Modifier.size(400.dp, 320.dp)) {
+    Box(Modifier.size(400.dp, height)) {
         Table(
             itemsCount = itemsCount,
             itemAt = itemAt,
@@ -365,6 +366,7 @@ internal fun ComposeUiTest.mountSticky(
     focusBody: Boolean = false,
     embedded: Boolean = false,
     rowBlocks: RowBlocks<TreeRow>? = null,
+    height: Dp = 320.dp,
     headingExtra: @Composable (rowIndex: Int) -> Unit = {},
 ): MountedSticky {
     val probe = HeadingProbe()
@@ -389,6 +391,7 @@ internal fun ComposeUiTest.mountSticky(
                     onRowClick = onRowClick,
                     embedded = embedded,
                     rowBlocks = rowBlocks,
+                    height = height,
                     onState = { state = it },
                 )
             }

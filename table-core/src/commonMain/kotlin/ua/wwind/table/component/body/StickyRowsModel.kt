@@ -14,7 +14,7 @@ import ua.wwind.table.StickyFullWidthRows
  *
  * Rows are read through [peek], which never asks a lazy source to load one. Rebuilt by the table
  * root when an input changes; [mergedHeaderHeight] outlives a rebuild so the merged header keeps its
- * measured height across a data change.
+ * measured height across a data change, and [chains] so that its observer has one lifetime.
  */
 @Stable
 @Suppress("LongParameterList")
@@ -31,7 +31,14 @@ internal class StickyRowsModel(
     val dividerPx: Int,
     private val measuredRowHeights: Map<Int, Int>,
     private val mergedHeaderHeight: MutableIntState = mutableIntStateOf(0),
+    private val chains: OpenHeadingsCache = OpenHeadingsCache(),
 ) {
+    private val levelOf: (Int) -> Int = ::levelAt
+    private val groupStartOf: (Int) -> Boolean = ::startsGroup
+
+    /** Height the stack leaves free at the bottom of the viewport: one row. */
+    val stackReservePx: Int get() = rowHeightPx + dividerPx
+
     /** Measured height of the merged header with its divider; 0 until it has been laid out once. */
     var mergedHeaderPx: Int
         get() = mergedHeaderHeight.intValue
@@ -66,18 +73,37 @@ internal class StickyRowsModel(
     fun rowTopOffset(row: Int): Int = if (startsGroup(row)) groupHeaderPx else 0
 
     /** Headings open at [row], outermost first, [row] included when it is one. */
-    fun openHeadingsAt(row: Int): List<HeadingRef> = openHeadings(row, ::levelAt, ::startsGroup)
+    fun openHeadingsAt(row: Int): List<HeadingRef> = chains.chainAt(row, this, levelOf, groupStartOf)
 
-    /** Height the pinned headers cover above [row] once it sits right under them. */
-    fun topInsetFor(row: Int): Int {
+    /**
+     * Height the pinned headers cover above [row] once it sits right under them, in a viewport
+     * [viewportHeight] tall: a stack too tall for it is cut as the overlay cuts it.
+     */
+    fun topInsetFor(
+        row: Int,
+        viewportHeight: Int = Int.MAX_VALUE,
+    ): Int {
         // Without pinned headings there is nothing to walk the rows for.
         val above = if (sticky == null) emptyList() else openHeadingsAt(row).filter { it.rowIndex != row }
         val headings =
             when {
                 above.isEmpty() -> 0
-                sticky is StickyFullWidthRows.Stacked -> above.sumOf { slotHeight(it.rowIndex) }
+                sticky is StickyFullWidthRows.Stacked -> stackHeight(above, viewportHeight)
                 else -> mergedEdgePx
             }
         return groupHeaderPx + headings
+    }
+
+    private fun stackHeight(
+        headings: List<HeadingRef>,
+        viewportHeight: Int,
+    ): Int {
+        var height = 0
+        for (heading in headings) {
+            val slot = slotHeight(heading.rowIndex)
+            if (groupHeaderPx + height + slot + stackReservePx > viewportHeight) break
+            height += slot
+        }
+        return height
     }
 }

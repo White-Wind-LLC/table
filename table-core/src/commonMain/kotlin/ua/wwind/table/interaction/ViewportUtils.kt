@@ -29,7 +29,8 @@ public suspend fun <C> ensureRowFullyVisible(
 ) {
     val unitIndex = state.rowUnits.unitOf(index)
     // The highest the row's lazy item may sit for the row itself to clear the pinned headers.
-    val minTop = state.topInsetForRow(index) - state.rowTopOffset(index)
+    val viewportHeight = verticalState.layoutInfo.viewportHeightPx()
+    val minTop = state.topInsetForRow(index, viewportHeight) - state.rowTopOffset(index)
     val visible = verticalState.layoutInfo.visibleItemsInfo
     if (visible.isEmpty()) {
         verticalState.animateScrollToItem(unitIndex, scrollOffset = -minTop)

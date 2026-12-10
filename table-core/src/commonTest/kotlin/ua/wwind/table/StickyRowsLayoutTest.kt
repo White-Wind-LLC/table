@@ -165,9 +165,44 @@ class StickyRowsLayoutTest {
     }
 
     @Test
-    fun stackedStopsAtViewportHeight() {
+    fun stackedPinsOnlyTheHeadingsThatFitTheViewport() {
         val pinned = pinnedTops(rows(30, scrolledBy = 400), levels(0, 1, 2, 3, 4, P), viewportHeight = 100)
-        assertThat(pinned).containsExactly(0 to 0, 1 to 40, 2 to 80)
+        assertThat(pinned).containsExactly(0 to 0, 1 to 40)
+    }
+
+    @Test
+    fun stackedLeavesTheReserveFreeUnderTheStack() {
+        val pinned =
+            stackedPinned(
+                rows = rows(30, scrolledBy = 400),
+                topInset = 0,
+                viewportHeight = 100,
+                levelAt = levels(0, 1, 2, 3, 4, P),
+                startsGroup = noGroups,
+                heightOf = { ROW },
+                reserve = ROW,
+            )
+        assertThat(pinned.map { it.heading.rowIndex }).containsExactly(0)
+    }
+
+    @Test
+    fun openHeadingsStopsAtAKnownRow() {
+        val asked = mutableListOf<Int>()
+        val levelAt = levels(0, 1, P, 2, P, 1, P)
+        val known = mapOf(4 to listOf(HeadingRef(0, 0), HeadingRef(1, 1), HeadingRef(3, 2)))
+        val headings =
+            openHeadings(
+                row = 6,
+                levelAt = { row ->
+                    asked += row
+                    levelAt(row)
+                },
+                startsGroup = noGroups,
+                known = known::get,
+            )
+        // Row 5 closes the level-1 section known at row 4, and everything under it.
+        assertThat(headings).containsExactly(HeadingRef(0, 0), HeadingRef(5, 1))
+        assertThat(asked).containsExactly(6, 5)
     }
 
     @Test

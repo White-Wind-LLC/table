@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import co.touchlab.kermit.Logger
 import kotlinx.collections.immutable.ImmutableList
+import ua.wwind.table.component.body.OpenHeadingsCache
 import ua.wwind.table.component.body.StickyRowsModel
 import ua.wwind.table.config.isInteractionLockByRowReorderEnabled
 import ua.wwind.table.state.RowBlocksState
@@ -204,12 +205,12 @@ internal fun KeepTopInsetCurrent(
     model: StickyRowsModel?,
 ) {
     SideEffect {
-        state.topInsetForRow = model?.let { it::topInsetFor } ?: { 0 }
+        state.topInsetForRow = model?.let { it::topInsetFor } ?: { _, _ -> 0 }
         state.rowTopOffset = model?.let { it::rowTopOffset } ?: { 0 }
     }
     DisposableEffect(state) {
         onDispose {
-            state.topInsetForRow = { 0 }
+            state.topInsetForRow = { _, _ -> 0 }
             state.rowTopOffset = { 0 }
         }
     }
@@ -248,6 +249,7 @@ internal fun <T : Any, C, E> rememberStickyRowsModel(
     val rowBlocksActive = rowBlocks != null
     WarnStickyRowsWithRowBlocks(misused = sticky != null && rowBlocksActive)
     val mergedHeaderHeight = remember { mutableIntStateOf(0) }
+    val chains = remember { OpenHeadingsCache() }
     val pinned = sticky.takeUnless { rowBlocksActive }
     val groupSpec = state.groupBy?.let { groupKey -> visibleColumns.firstOrNull { it.key == groupKey } }
     val off = embedded || state.settings.isInteractionLockByRowReorderEnabled
@@ -272,6 +274,7 @@ internal fun <T : Any, C, E> rememberStickyRowsModel(
             dividerPx = dividerPx,
             measuredRowHeights = state.rowHeightsPx,
             mergedHeaderHeight = mergedHeaderHeight,
+            chains = chains,
         )
     }
 }

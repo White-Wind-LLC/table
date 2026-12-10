@@ -130,7 +130,7 @@ public class TableState<C>
          * a row once it sits right under them. Kept current by the table root, like [rowHasCells], and
          * read only while scrolling a row into view, so a plain field.
          */
-        internal var topInsetForRow: (row: Int) -> Int = { 0 }
+        internal var topInsetForRow: (row: Int, viewportHeight: Int) -> Int = { _, _ -> 0 }
 
         /** Distance from the top of a row's lazy item to the row itself: its inline group header. */
         internal var rowTopOffset: (row: Int) -> Int = { 0 }

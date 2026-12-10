@@ -399,8 +399,10 @@ private fun <C> TableState<C>.pagedRow(
     val viewportHeight = layoutInfo.viewportHeightPx()
     val fullyVisible =
         layoutInfo.visibleItemsInfo
-            .count { item -> item.offset >= minTopOf(item.index) && item.offset + item.size <= viewportHeight }
-            .coerceAtLeast(1)
+            .count { item ->
+                item.offset >= minTopOf(item.index, viewportHeight) &&
+                    item.offset + item.size <= viewportHeight
+            }.coerceAtLeast(1)
     val currentUnit = units.unitOf(currentRow)
     val targetUnit =
         if (forward) {
@@ -415,8 +417,11 @@ private fun <C> TableState<C>.pagedRow(
  * The highest the lazy item [unit] may sit without the pinned headers covering its first row. The
  * footer, a lazy item past the last unit, is covered by none.
  */
-private fun TableState<*>.minTopOf(unit: Int): Int {
+private fun TableState<*>.minTopOf(
+    unit: Int,
+    viewportHeight: Int,
+): Int {
     if (unit !in 0 until rowUnits.unitCount) return 0
     val row = rowUnits.rowsOf(unit).first
-    return topInsetForRow(row) - rowTopOffset(row)
+    return topInsetForRow(row, viewportHeight) - rowTopOffset(row)
 }

@@ -213,6 +213,8 @@ table and its `level`.
 - Stacked: the next heading of the same or a lower level pushes the pinned one out, and takes its
   place. Merged: the header stays where it is and its content changes as headings pass under it; it is
   as tall as its content, at least `TableDimensions.rowHeight`.
+- In a table too short for every open heading, the stack pins the outermost ones that leave one row
+  in view.
 - Pinned headings keep still when the table scrolls horizontally, and take clicks like the rows do.
 - A pinned heading is a second composition of the row's `content`: state it `remember`s is not shared
   with the row. Keep what a heading shows, such as the collapsed set, outside `content`.
