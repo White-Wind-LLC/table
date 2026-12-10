@@ -287,6 +287,31 @@ These were not decided in conversation; they are the author's calls.
 7. In a paged table a partial chain pins (the headings found before the first unloaded row), rather than nothing.
 8. The keyboard fix also applies to the `groupBy` sticky header alone.
 
+## Follow-up after review
+
+Decided while fixing the review's remarks; they refine the sections above.
+
+1. **A copy goes by its row's key, not its index.** The overlay keys a stacked copy by `rowKey` / `rowKeyAt`, and
+   hands it the item it read while measuring. A row added above a pinned heading then leaves the copy, its state
+   and the focus inside it alone. With the default key, the index, the copy is composed anew.
+2. **Slot heights are the overlay's own.** It remembers the height of every pinned copy by row key.
+   `TableState.rowHeightsPx` is cleared on every change of the row count, so it only gives the first estimate.
+3. **A focused pinned heading is announced.** Controls in a copy stay keyboard stops: a sighted keyboard user has
+   no other way to them while the row is scrolled away, and Compose cannot take a subtree out of `Tab` order while
+   keeping it focusable by pointer. So the overlay stays hidden from screen readers except for the heading that
+   holds the focus, for as long as it holds it. This is the one case where pinning adds nodes.
+4. **The table takes the focus back while measuring**, before the focused heading is let go, not in a coroutine
+   afterwards: the keyboard is never without an owner, and a focus request made in between is not overridden.
+5. **Merged: a heading that joined a taller header is held by its row.** When the header gets shorter by listing a
+   heading, that heading's row keeps the list until it is under the header as drawn, or back below the edge it
+   joined at. The bottom edge is otherwise always the measured height. Holding the old edge instead listed every
+   later heading that reached it, while the header no longer reached that far.
+6. **A jump asks for the inset again.** After `ensureRowFullyVisible` jumps to a row out of view, it waits a
+   frame and re-reads the inset: the headings pinned over another section are measured only there.
+7. **A page is a height.** `PageUp`/`PageDown` take the units that fit under the pinned headers, by their heights,
+   instead of counting the units in view; a jump down asks the list for the target itself instead of summing
+   estimated heights.
+
 ## Left to the builder
 
 Internal names and file split; how the overlay measures and places the copies (a custom layout or offsets in a

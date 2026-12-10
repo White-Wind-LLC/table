@@ -77,6 +77,12 @@ open headings the table reads rows above the viewport; the adapter answers those
 already loaded, like the keys above, so pinning never moves the pager. A heading on a page that is
 not loaded pins once the page arrives.
 
+The other side of this: a heading unpins in the middle of its section when the pager drops its page.
+A pager keeps a window of pages around the viewport; deep in a long section the heading's page falls
+out of that window, the table finds no heading above the rows on screen, and the pinned header goes
+away until the page is loaded again. If a heading must stay pinned over its whole section, keep
+enough pages loaded to span your longest section.
+
 ## Row blocks
 
 The adapter forwards the same `rowBlocks: RowBlocks<T>?` parameter as the core table, with the same

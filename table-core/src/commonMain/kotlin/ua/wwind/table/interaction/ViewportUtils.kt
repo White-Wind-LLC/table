@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.Density
 import ua.wwind.table.ColumnSpec
 import ua.wwind.table.state.TableState
@@ -16,9 +17,9 @@ import ua.wwind.table.state.pinnedSideAt
  *
  * [index] is a row index; the backing `LazyColumn` is indexed by *units* (a unit is a single row or a
  * declared group of adjacent rows), so it is translated once via [TableState.rowUnits] and the unit
- * index is used for every `layoutInfo` lookup and scroll call. Height estimates stay keyed by row
- * (`state.rowHeightsPx`): they under-count a group's internal gap, which is acceptable because every
- * branch fine-tunes the final scroll from the measured `info.offset` once the target unit is visible.
+ * index is used for every `layoutInfo` lookup and scroll call. Heights of rows not laid out yet are
+ * estimates, which is acceptable because every branch fine-tunes the final scroll from the measured
+ * `info.offset` once the target unit is visible.
  */
 public suspend fun <C> ensureRowFullyVisible(
     index: Int,
@@ -28,9 +29,12 @@ public suspend fun <C> ensureRowFullyVisible(
     movement: Int = 0,
 ) {
     val unitIndex = state.rowUnits.unitOf(index)
-    // The highest the row's lazy item may sit for the row itself to clear the pinned headers.
-    val viewportHeight = verticalState.layoutInfo.viewportHeightPx()
-    val minTop = state.topInsetForRow(index, viewportHeight) - state.rowTopOffset(index)
+    // The highest the row's lazy item may sit for the row itself to clear the pinned headers. Asked
+    // again after a jump: the headings pinned over another section are measured once they are there.
+    val minTopNow = {
+        state.topInsetForRow(index, verticalState.layoutInfo.viewportHeightPx()) - state.rowTopOffset(index)
+    }
+    val minTop = minTopNow()
     val visible = verticalState.layoutInfo.visibleItemsInfo
     if (visible.isEmpty()) {
         verticalState.animateScrollToItem(unitIndex, scrollOffset = -minTop)
@@ -50,7 +54,7 @@ public suspend fun <C> ensureRowFullyVisible(
             if (movement < 0 && unitIndex == firstVisibleIndex - 1) {
                 verticalState.revealUnitAbove(index, unitIndex, state, density, minTop)
             } else {
-                verticalState.jumpUpToUnit(unitIndex, minTop)
+                verticalState.jumpUpToUnit(unitIndex, minTopNow)
             }
         }
 
@@ -59,7 +63,7 @@ public suspend fun <C> ensureRowFullyVisible(
             if (movement > 0 && unitIndex == lastVisibleIndex + 1) {
                 verticalState.revealUnitBelow(index, unitIndex, state, density)
             } else {
-                verticalState.jumpDownToUnit(index, unitIndex, state, density, minTop)
+                verticalState.jumpDownToUnit(unitIndex, state, density, minTopNow)
             }
         }
     }
@@ -99,15 +103,34 @@ private suspend fun <C> LazyListState.revealUnitAbove(
     if (info != null && info.offset < minTop) animateScrollBy((info.offset - minTop).toFloat())
 }
 
-/** Fallback for multi-row upward jumps (e.g. PageUp): lands [unitIndex] at [minTop] from the top of the viewport. */
+/**
+ * Fallback for multi-row upward jumps (e.g. PageUp): lands [unitIndex] at [minTop] from the top of
+ * the viewport.
+ */
 private suspend fun LazyListState.jumpUpToUnit(
     unitIndex: Int,
-    minTop: Int,
+    minTop: () -> Int,
 ) {
-    animateScrollToItem(unitIndex, scrollOffset = -minTop)
-    // The pinned headers are known only roughly until the rows around the target are laid out.
+    animateScrollToItem(unitIndex, scrollOffset = -minTop())
+    settleBelowPinnedHeaders(unitIndex, minTop)
+}
+
+/**
+ * Moves [unitIndex] down to [minTop] as it is once the list has been laid out where a jump left it.
+ * Before the jump the pinned headers of the target are known only roughly: the headings of a section
+ * never shown have no measured height, and a merged header changes with what it lists.
+ */
+private suspend fun LazyListState.settleBelowPinnedHeaders(
+    unitIndex: Int,
+    minTop: () -> Int,
+) {
+    // Nothing pins over this unit, so nothing is measured late.
+    if (minTop() <= 0) return
+    // The frame that lays the pinned headers out over the new position.
+    withFrameNanos {}
     val info = layoutInfo.visibleItemsInfo.firstOrNull { it.index == unitIndex } ?: return
-    if (info.offset < minTop) animateScrollBy((info.offset - minTop).toFloat())
+    val settled = minTop()
+    if (info.offset < settled) animateScrollBy((info.offset - settled).toFloat())
 }
 
 /** Scrolls down by one estimated row height so that [unitIndex] lands at the bottom of the viewport. */
@@ -130,41 +153,25 @@ private suspend fun <C> LazyListState.revealUnitBelow(
 }
 
 /**
- * Fallback for multi-row downward jumps (e.g. PageDown): computes the exact delta from the
- * measured/estimated heights of every row between the last visible one and [index].
+ * Fallback for multi-row downward jumps (e.g. PageDown): lands [unitIndex] at the bottom of the
+ * viewport. The list is asked for the unit itself, so the heights of the rows on the way, with their
+ * dividers and inline group headers, do not have to be guessed.
  */
 private suspend fun <C> LazyListState.jumpDownToUnit(
-    index: Int,
     unitIndex: Int,
     state: TableState<C>,
     density: Density,
-    minTop: Int,
+    minTop: () -> Int,
 ) {
     val viewportHeight = layoutInfo.viewportHeightPx()
-    val last = layoutInfo.visibleItemsInfo.last()
+    val desiredTop = (viewportHeight - state.estimatedUnitHeight(unitIndex, density)).coerceAtLeast(0)
+    // A negative offset leaves the unit that far below the top of the viewport.
+    animateScrollToItem(unitIndex, scrollOffset = -desiredTop)
 
-    // Sum heights between the last visible row and the target (excluding the target).
-    // `last.index` is a unit index, so translate it back to the last row it renders before
-    // walking rows; with no groups this is exactly `last.index + 1`.
-    var betweenSum = 0
-    var i = state.rowUnits.rowsOf(last.index).last + 1
-    while (i < index) {
-        betweenSum += state.estimatedRowHeight(i, density)
-        i++
-    }
-
-    val lastBottom = last.offset + last.size
-    val desiredTop = (viewportHeight - state.estimatedRowHeight(index, density)).coerceAtLeast(0)
-    val delta = (lastBottom + betweenSum) - desiredTop
-    if (delta != 0) animateScrollBy(delta.toFloat())
-
-    // Fine-tune once it becomes visible (avoid off-by-one and dynamic height adjustments)
+    // Fine-tune now that it is laid out (avoid off-by-one and dynamic height adjustments)
     val info = layoutInfo.visibleItemsInfo.firstOrNull { it.index == unitIndex } ?: return
     val overflow = info.offset + info.size - viewportHeight
-    when {
-        overflow > 0 -> animateScrollBy(overflow.toFloat())
-        info.offset < minTop -> animateScrollBy((info.offset - minTop).toFloat())
-    }
+    if (overflow > 0) animateScrollBy(overflow.toFloat()) else settleBelowPinnedHeaders(unitIndex, minTop)
 }
 
 /** Measured height of row [index], falling back to the configured default when it is not laid out yet. */
@@ -172,6 +179,19 @@ private fun <C> TableState<C>.estimatedRowHeight(
     index: Int,
     density: Density,
 ): Int = rowHeightsPx[index] ?: with(density) { effectiveDimensions.rowHeight.toPx() }.toInt()
+
+/**
+ * Height of the lazy item of [unit] when it is not laid out: its rows, the divider under each and
+ * the inline group header over the first.
+ */
+internal fun <C> TableState<C>.estimatedUnitHeight(
+    unit: Int,
+    density: Density,
+): Int {
+    val dividerPx =
+        if (settings.showRowDividers) with(density) { effectiveDimensions.dividerThickness.roundToPx() } else 0
+    return rowUnits.rowsOf(unit).sumOf { row -> estimatedRowHeight(row, density) + dividerPx + rowTopOffset(row) }
+}
 
 internal fun LazyListLayoutInfo.viewportHeightPx(): Int = (viewportEndOffset - viewportStartOffset).coerceAtLeast(0)
 

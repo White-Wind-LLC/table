@@ -14,9 +14,17 @@ public class FullWidthRows<T>(
     /** The row's content, laid out in a box as wide as the viewport; `rowIndex` is the item's index in the table. */
     public val content: @Composable (rowIndex: Int, item: T) -> Unit,
     /** How these rows pin to the top while their section scrolls; null pins nothing. See "Pinning" below. */
-    public val sticky: StickyFullWidthRows<T>? = null,
-)
+    public val sticky: StickyFullWidthRows<T>?,
+) {
+    /** Full-width rows that scroll with the other rows and never pin. */
+    public constructor(
+        isFullWidth: (item: T) -> Boolean,
+        content: @Composable (rowIndex: Int, item: T) -> Unit,
+    )
+}
 ```
+
+`sticky` has no default value: the two-argument constructor is the one that pins nothing.
 
 Hold the instance in `remember`: it compares by identity, so a fresh instance per recomposition stops
 the table from skipping. `isFullWidth` is asked for every loaded item each time its row composes, so
@@ -206,6 +214,12 @@ table and its `level`.
 - `level` returning `null` makes a full-width row that never pins and closes no section: a note
   between rows, for example.
 - `level` is asked often, only for items `isFullWidth` accepted: keep it cheap.
+- Rows before the first heading belong to no section: nothing is pinned over them, and a merged
+  header is not drawn there.
+- The first time a section is on screen the table reads every row from the top of the viewport back
+  to the section's heading. It remembers the answer while the rows stay the same, but in a section of
+  many thousands of rows that first read is long: split such a section with a sub-heading where you
+  can.
 
 **Behavior**
 
@@ -218,7 +232,12 @@ table and its `level`.
 - Pinned headings keep still when the table scrolls horizontally, and take clicks like the rows do.
 - A pinned heading is a second composition of the row's `content`: state it `remember`s is not shared
   with the row. Keep what a heading shows, such as the collapsed set, outside `content`.
-- Screen readers do not see pinned headings; the rows themselves are in the list.
+- A pinned heading goes by the `rowKey` of its row. With a key that follows the item, it keeps its
+  own state and the focus inside it when rows are added or removed above it; with the default key,
+  the index, it is composed anew.
+- Screen readers do not see pinned headings; the rows themselves are in the list. The exception is a
+  pinned heading that holds the keyboard focus, on a button reached with `Tab` for example: it is
+  announced for as long as the focus stays in it.
 
 **Collapsing from a pinned heading**
 
@@ -243,6 +262,7 @@ fun toggle(section: Node.Heading, rowIndex: Int) {
   the rows that are not under them.
 - While focus is inside a pinned heading, its keys go to the control that holds it, as in the row. If
   that heading scrolls away, the focus goes back to the table.
+- `PageUp`/`PageDown` take a page by height, so a row taller than the others is not passed over.
 
 **Limits**
 
@@ -252,6 +272,10 @@ fun toggle(section: Node.Heading, rowIndex: Int) {
   not load: pass `peekItemAt`, which returns a row only if it is already loaded. The
   [table-paging](../modules/table-paging.md) adapter does this for you; a heading on a page that is not
   loaded does not pin until it is.
+- For the same reason a heading can unpin in the middle of its section: a pager that keeps a window
+  of pages drops the heading's page once the user has scrolled far enough below it, and the table
+  then finds no heading above the rows on screen. It pins again when the page is back. Keep enough
+  pages loaded to span your longest section if the heading must stay.
 
 ## Combining with other features
 

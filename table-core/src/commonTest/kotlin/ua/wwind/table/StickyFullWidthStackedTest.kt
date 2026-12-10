@@ -176,13 +176,24 @@ class StickyFullWidthStackedTest {
             assertThat(rowClicks).containsExactly(8)
         }
 
+    // On a phone no mouse wheel scrolls the table, a drag does: [fingerDragOverPinnedHeaderScrollsTheTable].
     @Test
     fun mouseWheelOverPinnedHeaderScrollsTheTable() =
-        runComposeUiTest {
+        desktopOnlyTest {
             val table = mountSticky(warehouse(), stackedByLevel)
             scrollBodyTo(table.verticalState, 3 * pitch() + 10)
             val bounds = runOnIdle { table.probe.pinnedBounds(1) }
             assertThat(wheelOver(table, Offset(bounds.right - 20f, bounds.center.y))).isGreaterThan(0)
+        }
+
+    @Test
+    fun fingerDragOverPinnedHeaderScrollsTheTable() =
+        runComposeUiTest {
+            // On a phone the list does not scroll itself: the table's drag-to-scroll moves it.
+            val table = mountSticky(warehouse(), stackedByLevel, settings = dragToScroll)
+            scrollBodyTo(table.verticalState, 3 * pitch() + 10)
+            val bounds = runOnIdle { table.probe.pinnedBounds(1) }
+            assertThat(dragUpOver(table, Offset(bounds.right - 20f, bounds.center.y))).isGreaterThan(0)
         }
 
     @Test

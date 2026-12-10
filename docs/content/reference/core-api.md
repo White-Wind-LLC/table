@@ -159,7 +159,7 @@ column(PersonField.Name, valueOf = { it.name }) {
     - `sticky = StickyFullWidthRows.Stacked(level)` pins every open heading as its own header;
       `StickyFullWidthRows.Merged(level, content)` pins one header drawn from the open headings, each a
       `StickyFullWidthRow(rowIndex, item, level)`. `level` is 0 for the outermost headings, `null` for a row
-      that never pins. Not in an embedded table or with active row blocks.
+      that never pins. Not in an embedded table, with active row blocks or while `rowReorderEnabled` is on.
     - `peekItemAt: ((index: Int) -> T?)?` on `Table` and `EditableTable` returns a row only if it is loaded.
       Pinning reads rows above the viewport through it; `null` (the default) uses `itemAt`.
 - **Row blocks**: `rowBlocks = RowBlocks(blockOf, onCommit, blockHeader, onRowReorderWithinBlock)` makes adjacent

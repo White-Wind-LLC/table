@@ -19,6 +19,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import ua.wwind.table.ColumnSpec
 import ua.wwind.table.canStartEditAt
@@ -46,6 +47,7 @@ internal fun <T : Any, C> Modifier.tableKeyboardNavigation(
     onExitToHeader: (column: C?) -> Unit,
     onOpenColumnMenu: (column: C?) -> Unit,
     layoutDirection: LayoutDirection,
+    density: Density,
 ): Modifier =
     this
         .focusRequester(focusRequester)
@@ -87,7 +89,15 @@ internal fun <T : Any, C> Modifier.tableKeyboardNavigation(
 
                 else -> {
                     handleCellActionKey(event, itemAt, state, visibleColumns, onRowClick) ||
-                        handleNavigationKey(event, itemsCount, state, visibleColumns, verticalState, layoutDirection)
+                        handleNavigationKey(
+                            event,
+                            itemsCount,
+                            state,
+                            visibleColumns,
+                            verticalState,
+                            layoutDirection,
+                            density,
+                        )
                 }
             }
         }.onKeyEvent { event -> state.handleBubbledBodyKey(event, itemsCount, visibleColumns, focusRequester) }
@@ -279,6 +289,7 @@ private fun KeyEvent.isPlainEnter(): Boolean = isEnter() && !hasModifiers()
 
 private fun KeyEvent.hasModifiers(): Boolean = isCtrlPressed || isMetaPressed || isAltPressed || isShiftPressed
 
+@Suppress("LongParameterList")
 private fun <T : Any, C> handleNavigationKey(
     event: KeyEvent,
     itemsCount: Int,
@@ -286,6 +297,7 @@ private fun <T : Any, C> handleNavigationKey(
     visibleColumns: List<ColumnSpec<T, C, *>>,
     verticalState: LazyListState,
     layoutDirection: LayoutDirection,
+    density: Density,
 ): Boolean {
     val colKeys = visibleColumns.map { it.key }
     val cell = state.selection.selectedCell
@@ -298,7 +310,7 @@ private fun <T : Any, C> handleNavigationKey(
             lastColIndex = colKeys.lastIndex,
             // Ctrl/Cmd turns a step into a jump to the far edge.
             jumpToEdge = event.isCtrlPressed || event.isMetaPressed,
-            pagedRow = { forward -> state.pagedRow(verticalState, cell?.rowIndex ?: 0, forward) },
+            pagedRow = { forward -> state.pagedRow(verticalState, cell?.rowIndex ?: 0, forward, density) },
             layoutDirection = layoutDirection,
         ) ?: return false
     state.moveSelectionTo(targetRow, targetColIndex, itemsCount, colKeys, from = cell?.rowIndex)
@@ -383,33 +395,38 @@ private fun TableState<*>.nearestRowWithCells(
 /**
  * Row to land on after PageDown/PageUp.
  *
- * A page is measured in fully visible lazy items, and a lazy item is a *unit* (a single row or a
- * declared group of adjacent rows). So paging happens in units and resolves back to the target
- * unit's first row; without groups this reduces to `currentRow ± fullyVisibleUnits`. An item under
- * the pinned headers is not visible, whatever the list says.
+ * A page is what the viewport shows below the pinned headers, measured in lazy items, and a lazy
+ * item is a *unit* (a single row or a declared group of adjacent rows). So paging happens in units
+ * and resolves back to the target unit's first row. The units are taken by height, not counted: one
+ * taller than the others, the first row of a group under its inline header for instance, takes more
+ * of the page, and none on the way is left without having been in full view.
+ *
+ * Paging down, the target lands at the bottom, so the units after the current one have to fit under
+ * what is pinned over the first of them. Paging up, it lands at the top, under what is pinned over
+ * it, and the units down to the current one have to fit below it. A page is at least one unit.
  */
 private fun <C> TableState<C>.pagedRow(
     verticalState: LazyListState,
     currentRow: Int,
     forward: Boolean,
+    density: Density,
 ): Int {
     val units = rowUnits
     if (units.unitCount <= 0) return currentRow
     val layoutInfo = verticalState.layoutInfo
     val viewportHeight = layoutInfo.viewportHeightPx()
-    val fullyVisible =
-        layoutInfo.visibleItemsInfo
-            .count { item ->
-                item.offset >= minTopOf(item.index, viewportHeight) &&
-                    item.offset + item.size <= viewportHeight
-            }.coerceAtLeast(1)
+    val laidOut = layoutInfo.visibleItemsInfo.associate { it.index to it.size }
     val currentUnit = units.unitOf(currentRow)
-    val targetUnit =
-        if (forward) {
-            (currentUnit + fullyVisible).coerceAtMost(units.unitCount - 1)
-        } else {
-            (currentUnit - fullyVisible).coerceAtLeast(0)
-        }
+    val step = if (forward) 1 else -1
+    var targetUnit = currentUnit
+    var taken = 0
+    var fits = true
+    while (fits && targetUnit + step in 0 until units.unitCount) {
+        val next = targetUnit + step
+        taken += laidOut[next] ?: estimatedUnitHeight(next, density)
+        fits = taken <= viewportHeight - minTopOf(if (forward) currentUnit + 1 else next, viewportHeight)
+        if (fits || targetUnit == currentUnit) targetUnit = next
+    }
     return units.rowsOf(targetUnit).first
 }
 

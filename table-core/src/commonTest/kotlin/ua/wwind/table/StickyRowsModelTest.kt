@@ -1,22 +1,12 @@
 package ua.wwind.table
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.Text
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.launch
+import assertk.assertions.isNotNull
 import ua.wwind.table.component.body.StickyRowsModel
-import ua.wwind.table.state.rememberTableState
 import kotlin.test.Test
 
 private data class Leveled(
@@ -94,49 +84,28 @@ class StickyRowsModelTest {
         assertThat(reads).isEmpty()
     }
 
-    /** Without `sticky` the table reads the rows it draws and their neighbours, as before pinning existed. */
+    /**
+     * Without `sticky` the table reads the rows it draws and their neighbours, as before pinning
+     * existed. The table is grouped, so that the rows model exists and the keyboard asks it: with
+     * neither `sticky` nor `groupBy` there is no model to read anything.
+     */
     @Test
     fun noStickyReadsNoRowFarAboveTheViewport() =
-        runComposeUiTest {
-            val rows = List(200) { it }
+        desktopOnlyTest {
             val reads = mutableListOf<Int>()
-            val verticalState = LazyListState()
-            var scroll: (suspend () -> Unit) -> Unit = {}
-            setContent {
-                val columns =
-                    remember {
-                        tableColumns<Int, String, Unit> {
-                            column("n", valueOf = { it }) {
-                                header("N")
-                                cell { item, _ -> Text("row $item") }
-                            }
-                        }
-                    }
-                val state = rememberTableState(columns = persistentListOf("n"))
-                val fullWidthRows =
-                    remember { FullWidthRows<Int>(isFullWidth = { it % 10 == 0 }, content = { _, n -> Text("h $n") }) }
-                val scope = rememberCoroutineScope()
-                scroll = { block -> scope.launch { block() } }
-                Box(Modifier.size(400.dp, 320.dp)) {
-                    Table(
-                        itemsCount = rows.size,
-                        itemAt = { index ->
-                            reads += index
-                            rows[index]
-                        },
-                        state = state,
-                        columns = columns,
-                        verticalState = verticalState,
-                        fullWidthRows = fullWidthRows,
-                        peekItemAt = { index -> rows.getOrNull(index) },
-                    )
-                }
-            }
-            scroll { verticalState.scrollToItem(100) }
+            // A heading every tenth row, none pinned.
+            val rows = List(200) { TreeRow(it, "r$it", level = if (it % 10 == 0) 0 else null) }
+            val table = mountSticky(rows, sticky = { null }, groupBy = true, focusBody = true, onRead = { reads += it })
+            runOnIdle { table.verticalState.requestScrollToItem(100) }
             waitForIdle()
-            reads.clear()
-            scroll { verticalState.dispatchRawDelta(40f) }
+            select(table, 105)
+            runOnIdle { reads.clear() }
+
+            runOnIdle { table.verticalState.dispatchRawDelta(40f) }
             waitForIdle()
-            assertThat(reads.filter { it < 90 }).isEmpty()
+            listOf(Key.DirectionUp, Key.DirectionDown, Key.PageDown, Key.PageUp).forEach { press(it) }
+            assertThat(table.selectedRow).isNotNull()
+            // A page above the viewport is as far as paging looks.
+            assertThat(reads.filter { it < 80 }).isEmpty()
         }
 }
