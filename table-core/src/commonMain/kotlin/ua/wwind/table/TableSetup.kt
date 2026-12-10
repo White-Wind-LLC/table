@@ -6,12 +6,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import co.touchlab.kermit.Logger
+import ua.wwind.table.component.body.StickyRowsModel
+import ua.wwind.table.config.isInteractionLockByRowReorderEnabled
 import ua.wwind.table.state.RowBlocksState
 import ua.wwind.table.state.TableState
 
@@ -185,6 +189,57 @@ internal fun <T : Any> KeepRowHasCellsCurrent(
     }
     DisposableEffect(state) {
         onDispose { state.rowHasCells = { true } }
+    }
+}
+
+/**
+ * The rows model pinned full-width headings are laid out from, or null when nothing pins: no
+ * [FullWidthRows.sticky], an embedded table (it has no viewport), active row blocks (a lazy item
+ * then holds several rows) or the row-reorder lock.
+ *
+ * [peekItemAt] reads a row without loading it. [groupSpec] is the grouped column, if any: a group
+ * boundary closes every heading, and the sticky group header sits above the pinned ones.
+ */
+@Composable
+@Suppress("LongParameterList")
+internal fun <T : Any, C> rememberStickyRowsModel(
+    state: TableState<C>,
+    fullWidthRows: FullWidthRows<T>?,
+    peekItemAt: (Int) -> T?,
+    itemsCount: Int,
+    groupSpec: ColumnSpec<T, C, *>?,
+    embedded: Boolean,
+    rowBlocksActive: Boolean,
+): StickyRowsModel? {
+    val sticky = fullWidthRows?.sticky
+    LaunchedEffect(sticky != null && rowBlocksActive) {
+        if (sticky != null && rowBlocksActive) {
+            Logger.w { "sticky full-width rows do not pin while rowBlocks are active" }
+        }
+    }
+    val mergedHeaderHeight = remember { mutableIntStateOf(0) }
+    val off = embedded || rowBlocksActive || state.settings.isInteractionLockByRowReorderEnabled
+    if (fullWidthRows == null || sticky == null || off) return null
+
+    val density = LocalDensity.current
+    val dimensions = state.effectiveDimensions
+    val rowHeightPx = with(density) { dimensions.rowHeight.roundToPx() }
+    val dividerPx = if (state.settings.showRowDividers) with(density) { dimensions.dividerThickness.roundToPx() } else 0
+    return remember(state, fullWidthRows, peekItemAt, itemsCount, groupSpec, rowHeightPx, dividerPx) {
+        // Read only for this table's items, which are T, so erasing T is safe.
+        @Suppress("UNCHECKED_CAST")
+        StickyRowsModel(
+            sticky = sticky as StickyFullWidthRows<Any>,
+            fullWidthRows = fullWidthRows as FullWidthRows<Any>,
+            peek = peekItemAt,
+            itemsCount = itemsCount,
+            groupValueOf = groupSpec?.let { spec -> { item -> spec.valueOf(item as T) } },
+            groupHeaderPx = if (groupSpec != null) rowHeightPx + dividerPx else 0,
+            rowHeightPx = rowHeightPx,
+            dividerPx = dividerPx,
+            measuredRowHeights = state.rowHeightsPx,
+            mergedHeaderHeight = mergedHeaderHeight,
+        )
     }
 }
 

@@ -209,6 +209,8 @@ public fun <T : Any, C, E> Table(
         shape = shape,
         border = border,
         fullWidthRows = fullWidthRows,
+        // A paged read asks the pager to load; the loaded window answers without that.
+        peekItemAt = remember(items) { { index: Int -> items?.data?.values?.get(index) } },
     )
 }
 
@@ -329,5 +331,7 @@ public fun <T : Any, C> Table(
         shape = shape,
         border = border,
         fullWidthRows = fullWidthRows,
+        // A paged read asks the pager to load; the loaded window answers without that.
+        peekItemAt = remember(items) { { index: Int -> items?.data?.values?.get(index) } },
     )
 }
