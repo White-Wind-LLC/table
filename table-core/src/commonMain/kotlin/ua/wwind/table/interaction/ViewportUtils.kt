@@ -28,9 +28,12 @@ public suspend fun <C> ensureRowFullyVisible(
     movement: Int = 0,
 ) {
     val unitIndex = state.rowUnits.unitOf(index)
+    // The highest the row's lazy item may sit for the row itself to clear the pinned headers.
+    val viewportHeight = verticalState.layoutInfo.viewportHeightPx()
+    val minTop = state.topInsetForRow(index, viewportHeight) - state.rowTopOffset(index)
     val visible = verticalState.layoutInfo.visibleItemsInfo
     if (visible.isEmpty()) {
-        verticalState.animateScrollToItem(unitIndex)
+        verticalState.animateScrollToItem(unitIndex, scrollOffset = -minTop)
         return
     }
 
@@ -39,15 +42,15 @@ public suspend fun <C> ensureRowFullyVisible(
     val lastVisibleIndex = visible.last().index
     when {
         targetInfo != null -> {
-            verticalState.nudgeVisibleUnitIntoView(targetInfo)
+            verticalState.nudgeVisibleUnitIntoView(targetInfo, minTop)
         }
 
         // Moving upward onto the unit immediately above: scroll just enough to reveal it at the top.
         unitIndex < firstVisibleIndex -> {
             if (movement < 0 && unitIndex == firstVisibleIndex - 1) {
-                verticalState.revealUnitAbove(index, unitIndex, state, density)
+                verticalState.revealUnitAbove(index, unitIndex, state, density, minTop)
             } else {
-                verticalState.animateScrollToItem(unitIndex) // Fallback: align to top
+                verticalState.jumpUpToUnit(unitIndex, minTop)
             }
         }
 
@@ -56,37 +59,55 @@ public suspend fun <C> ensureRowFullyVisible(
             if (movement > 0 && unitIndex == lastVisibleIndex + 1) {
                 verticalState.revealUnitBelow(index, unitIndex, state, density)
             } else {
-                verticalState.jumpDownToUnit(index, unitIndex, state, density)
+                verticalState.jumpDownToUnit(index, unitIndex, state, density, minTop)
             }
         }
     }
 }
 
-/** Pulls an already visible [info] fully inside the viewport, correcting a clipped top or bottom. */
-private suspend fun LazyListState.nudgeVisibleUnitIntoView(info: LazyListItemInfo) {
+/**
+ * Pulls an already visible [info] fully inside the part of the viewport below [minTop], correcting a
+ * covered top or a clipped bottom.
+ */
+private suspend fun LazyListState.nudgeVisibleUnitIntoView(
+    info: LazyListItemInfo,
+    minTop: Int,
+) {
     val viewportHeight = layoutInfo.viewportHeightPx()
     val top = info.offset
     val bottom = info.offset + info.size
     val epsilon = 1 // px to avoid off-by-one clipping
     when {
-        top < 0 -> animateScrollBy(top.toFloat())
+        top < minTop -> animateScrollBy((top - minTop).toFloat())
         bottom > viewportHeight - epsilon -> animateScrollBy((bottom - viewportHeight).toFloat())
     }
 }
 
-/** Scrolls up by one estimated row height so that [unitIndex] lands at the top of the viewport. */
+/** Scrolls up by one estimated row height so that [unitIndex] lands at [minTop] from the top of the viewport. */
 private suspend fun <C> LazyListState.revealUnitAbove(
     index: Int,
     unitIndex: Int,
     state: TableState<C>,
     density: Density,
+    minTop: Int,
 ) {
     val firstTop = layoutInfo.visibleItemsInfo.first().offset
-    val delta = firstTop - state.estimatedRowHeight(index, density)
+    val delta = firstTop - state.estimatedRowHeight(index, density) - minTop
     if (delta != 0) animateScrollBy(delta.toFloat())
     // Fine-tune once it becomes visible
     val info = layoutInfo.visibleItemsInfo.firstOrNull { it.index == unitIndex }
-    if (info != null && info.offset < 0) animateScrollBy(info.offset.toFloat())
+    if (info != null && info.offset < minTop) animateScrollBy((info.offset - minTop).toFloat())
+}
+
+/** Fallback for multi-row upward jumps (e.g. PageUp): lands [unitIndex] at [minTop] from the top of the viewport. */
+private suspend fun LazyListState.jumpUpToUnit(
+    unitIndex: Int,
+    minTop: Int,
+) {
+    animateScrollToItem(unitIndex, scrollOffset = -minTop)
+    // The pinned headers are known only roughly until the rows around the target are laid out.
+    val info = layoutInfo.visibleItemsInfo.firstOrNull { it.index == unitIndex } ?: return
+    if (info.offset < minTop) animateScrollBy((info.offset - minTop).toFloat())
 }
 
 /** Scrolls down by one estimated row height so that [unitIndex] lands at the bottom of the viewport. */
@@ -117,6 +138,7 @@ private suspend fun <C> LazyListState.jumpDownToUnit(
     unitIndex: Int,
     state: TableState<C>,
     density: Density,
+    minTop: Int,
 ) {
     val viewportHeight = layoutInfo.viewportHeightPx()
     val last = layoutInfo.visibleItemsInfo.last()
@@ -141,7 +163,7 @@ private suspend fun <C> LazyListState.jumpDownToUnit(
     val overflow = info.offset + info.size - viewportHeight
     when {
         overflow > 0 -> animateScrollBy(overflow.toFloat())
-        info.offset < 0 -> animateScrollBy(info.offset.toFloat())
+        info.offset < minTop -> animateScrollBy((info.offset - minTop).toFloat())
     }
 }
 

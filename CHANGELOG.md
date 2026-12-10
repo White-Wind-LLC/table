@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ### Unreleased
 
+- Added: `StickyFullWidthRows` and `FullWidthRows.sticky`. `Stacked` pins every open level of a tree of headings as
+  its own header; `Merged` pins one header you draw from the open headings, e.g. a breadcrumb. Pinned headings take
+  clicks and stack under the sticky group header. Not in an embedded table or with active row blocks. See the
+  full-width rows guide.
+- Added: `peekItemAt` on `Table` and `EditableTable`: the row at an index if it is already loaded. Pinning reads rows
+  above the viewport through it, so a lazy source is not asked to load; the paged `Table` passes its own.
+- Changed: `peekItemAt` sits after `embedded` in `Table` and `EditableTable`, before the edit callbacks in
+  `EditableTable`. A call passing those by position must name them; the JVM signatures of both `Table` overloads and
+  `EditableTable` changed, and `FullWidthRows` has a new primary constructor (the two-argument one stays).
+- Fixed: a row reached with `↑` or `PageUp` no longer stops under the sticky group header, and a page counts only the
+  rows below it. `ensureRowFullyVisible` stops below the pinned headers too.
 - Added: typing a printable character on a selected, editable cell starts editing it with that character, as in a
   spreadsheet. `TableCellTextField` and `TableCellTextFieldWithTooltipError` put it in place of the value, cursor
   after it, and report it through `onValueChange`. Space still toggles the row's selection.

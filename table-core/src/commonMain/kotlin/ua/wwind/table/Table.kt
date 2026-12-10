@@ -61,6 +61,8 @@ import ua.wwind.table.component.TableHeader
 import ua.wwind.table.component.TableHeaderDefaults
 import ua.wwind.table.component.TableHeaderIcons
 import ua.wwind.table.component.body.GroupStickyOverlay
+import ua.wwind.table.component.body.StickyFullWidthOverlay
+import ua.wwind.table.component.body.StickyRowsModel
 import ua.wwind.table.component.body.TableBody
 import ua.wwind.table.component.body.TableBodyEmbedded
 import ua.wwind.table.component.erased
@@ -154,6 +156,9 @@ internal val DefaultRowKey: (Any?, Int) -> Any = { _, index -> index }
  * vertical scrolling — every row is laid out at once. Use this when embedding the table inside an
  * already-scrollable container (e.g. a row of another table). When `false` (default), the table
  * occupies a bounded area and scrolls its rows internally.
+ * @param peekItemAt the row at an index if it is already loaded, without asking the source to load
+ * it. The table reads rows outside the viewport through it, to find the pinned headings of
+ * [FullWidthRows.sticky]; null means [itemAt], which suits a list held in memory
  */
 @Suppress("LongParameterList")
 @Composable
@@ -199,6 +204,7 @@ public fun <T : Any, C, E> EditableTable(
     rowEmbedded: (@Composable (rowIndex: Int, item: T) -> Unit)? = null,
     fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
+    peekItemAt: ((index: Int) -> T?)? = null,
     /** Callback when row editing starts. Receives non-null item and row index. */
     onRowEditStart: ((item: T, rowIndex: Int) -> Unit)? = null,
     /**
@@ -266,6 +272,18 @@ public fun <T : Any, C, E> EditableTable(
     @Suppress("UNCHECKED_CAST")
     val erasedFullWidthRows = fullWidthRows as FullWidthRows<Any>?
     KeepRowHasCellsCurrent(state, effectiveItemAt, fullWidthRows)
+    val stickyRows =
+        rememberStickyRowsModel(
+            state = state,
+            fullWidthRows = fullWidthRows,
+            peekItemAt = peekItemAt,
+            itemAt = effectiveItemAt,
+            itemsCount = itemsCount,
+            visibleColumns = visibleColumns,
+            embedded = embedded,
+            rowBlocks = activeBlocks,
+        )
+    KeepTopInsetCurrent(state, stickyRows)
 
     CompositionLocalProvider(
         LocalTableState provides state,
@@ -374,6 +392,7 @@ public fun <T : Any, C, E> EditableTable(
                                         requestTableFocus = { tableFocusRequester.requestFocus() },
                                         enableScrolling = enableScrolling,
                                         pinnedFooterHeight = pinnedFooterHeight,
+                                        stickyRows = stickyRows,
                                     )
                                 }
                             }
@@ -502,6 +521,9 @@ public fun <T : Any, C, E> EditableTable(
  * vertical scrolling — every row is laid out at once. Use this when embedding the table inside an
  * already-scrollable container (e.g. a row of another table). When `false` (default), the table
  * occupies a bounded area and scrolls its rows internally.
+ * @param peekItemAt the row at an index if it is already loaded, without asking the source to load
+ * it. The table reads rows outside the viewport through it, to find the pinned headings of
+ * [FullWidthRows.sticky]; null means [itemAt], which suits a list held in memory
  */
 @Suppress("LongParameterList")
 @Composable
@@ -546,6 +568,7 @@ public fun <T : Any, C> Table(
     rowEmbedded: (@Composable (rowIndex: Int, item: T) -> Unit)? = null,
     fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
+    peekItemAt: ((index: Int) -> T?)? = null,
 ) {
     EditableTable(
         itemsCount = itemsCount,
@@ -578,6 +601,7 @@ public fun <T : Any, C> Table(
         rowEmbedded = rowEmbedded,
         fullWidthRows = fullWidthRows,
         embedded = embedded,
+        peekItemAt = peekItemAt,
         onRowEditStart = null,
         onRowEditComplete = null,
         onEditCancel = null,
@@ -633,6 +657,9 @@ public fun <T : Any, C> Table(
  * vertical scrolling — every row is laid out at once. Use this when embedding the table inside an
  * already-scrollable container (e.g. a row of another table). When `false` (default), the table
  * occupies a bounded area and scrolls its rows internally.
+ * @param peekItemAt the row at an index if it is already loaded, without asking the source to load
+ * it. The table reads rows outside the viewport through it, to find the pinned headings of
+ * [FullWidthRows.sticky]; null means [itemAt], which suits a list held in memory
  */
 @Suppress("LongParameterList")
 @Composable
@@ -678,6 +705,7 @@ public fun <T : Any, C, E> Table(
     rowEmbedded: (@Composable (rowIndex: Int, item: T) -> Unit)? = null,
     fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
+    peekItemAt: ((index: Int) -> T?)? = null,
 ) {
     EditableTable(
         itemsCount = itemsCount,
@@ -710,6 +738,7 @@ public fun <T : Any, C, E> Table(
         rowEmbedded = rowEmbedded,
         fullWidthRows = fullWidthRows,
         embedded = embedded,
+        peekItemAt = peekItemAt,
         onRowEditStart = null,
         onRowEditComplete = null,
         onEditCancel = null,
@@ -870,6 +899,7 @@ private fun <T : Any, C, E> TableBodySection(
     requestTableFocus: () -> Unit,
     enableScrolling: Boolean,
     pinnedFooterHeight: Dp,
+    stickyRows: StickyRowsModel?,
 ) {
     Box(
         modifier = if (embedded) Modifier else Modifier.padding(bottom = pinnedFooterHeight),
@@ -923,6 +953,21 @@ private fun <T : Any, C, E> TableBodySection(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (stickyRows?.sticky != null) {
+            StickyFullWidthOverlay(
+                model = stickyRows,
+                visibleColumns = visibleColumns,
+                state = state,
+                colors = colors,
+                customization = customization,
+                tableData = tableData,
+                verticalState = verticalState,
+                horizontalState = horizontalState,
+                enableScrolling = enableScrolling,
+                requestTableFocus = requestTableFocus,
+            )
+        }
+        // Drawn after the pinned headings: one pushed out by the next group slides under this header.
         if (state.groupBy != null && !state.settings.isInteractionLockByRowReorderEnabled) {
             GroupStickyOverlay(
                 itemsCount = itemsCount,

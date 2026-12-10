@@ -385,7 +385,8 @@ private fun TableState<*>.nearestRowWithCells(
  *
  * A page is measured in fully visible lazy items, and a lazy item is a *unit* (a single row or a
  * declared group of adjacent rows). So paging happens in units and resolves back to the target
- * unit's first row; without groups this reduces to `currentRow ± fullyVisibleUnits`.
+ * unit's first row; without groups this reduces to `currentRow ± fullyVisibleUnits`. An item under
+ * the pinned headers is not visible, whatever the list says.
  */
 private fun <C> TableState<C>.pagedRow(
     verticalState: LazyListState,
@@ -398,8 +399,10 @@ private fun <C> TableState<C>.pagedRow(
     val viewportHeight = layoutInfo.viewportHeightPx()
     val fullyVisible =
         layoutInfo.visibleItemsInfo
-            .count { item -> item.offset >= 0 && item.offset + item.size <= viewportHeight }
-            .coerceAtLeast(1)
+            .count { item ->
+                item.offset >= minTopOf(item.index, viewportHeight) &&
+                    item.offset + item.size <= viewportHeight
+            }.coerceAtLeast(1)
     val currentUnit = units.unitOf(currentRow)
     val targetUnit =
         if (forward) {
@@ -408,4 +411,17 @@ private fun <C> TableState<C>.pagedRow(
             (currentUnit - fullyVisible).coerceAtLeast(0)
         }
     return units.rowsOf(targetUnit).first
+}
+
+/**
+ * The highest the lazy item [unit] may sit without the pinned headers covering its first row. The
+ * footer, a lazy item past the last unit, is covered by none.
+ */
+private fun TableState<*>.minTopOf(
+    unit: Int,
+    viewportHeight: Int,
+): Int {
+    if (unit !in 0 until rowUnits.unitCount) return 0
+    val row = rowUnits.rowsOf(unit).first
+    return topInsetForRow(row, viewportHeight) - rowTopOffset(row)
 }

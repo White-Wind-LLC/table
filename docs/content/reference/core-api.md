@@ -156,6 +156,12 @@ column(PersonField.Name, valueOf = { it.name }) {
 - **Full-width rows**: `fullWidthRows = FullWidthRows(isFullWidth, content)` draws chosen items as one row as wide as
   the viewport with your own content, instead of cells — see [Full-width rows](../guides/full-width-rows.md). Hold
   it in `remember`; the row takes no selection, click or `rowEmbedded`, and keyboard navigation skips it.
+    - `sticky = StickyFullWidthRows.Stacked(level)` pins every open heading as its own header;
+      `StickyFullWidthRows.Merged(level, content)` pins one header drawn from the open headings, each a
+      `StickyFullWidthRow(rowIndex, item, level)`. `level` is 0 for the outermost headings, `null` for a row
+      that never pins. Not in an embedded table or with active row blocks.
+    - `peekItemAt: ((index: Int) -> T?)?` on `Table` and `EditableTable` returns a row only if it is loaded.
+      Pinning reads rows above the viewport through it; `null` (the default) uses `itemAt`.
 - **Row blocks**: `rowBlocks = RowBlocks(blockOf, onCommit, blockHeader, onRowReorderWithinBlock)` makes adjacent
   rows sharing a non-null `blockOf` id render and drag as one unit — see
   [Row blocks](../guides/row-blocks.md).

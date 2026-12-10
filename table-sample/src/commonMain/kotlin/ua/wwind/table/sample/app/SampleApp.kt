@@ -60,6 +60,7 @@ import ua.wwind.table.sample.app.components.PagingDemo
 import ua.wwind.table.sample.app.components.SampleTableConfig
 import ua.wwind.table.sample.app.components.SelectionActionBar
 import ua.wwind.table.sample.app.components.SettingsSidebar
+import ua.wwind.table.sample.app.components.TreeDemo
 import ua.wwind.table.sample.app.components.nestedFilterDemo
 import ua.wwind.table.sample.app.components.unresolvedFilterDemo
 import ua.wwind.table.sample.column.PersonColumn
@@ -87,6 +88,7 @@ fun SampleApp(
 
     var tableConfig by remember { mutableStateOf(SampleTableConfig()) }
     var pagingDemo by remember { mutableStateOf(false) }
+    var treeDemo by remember { mutableStateOf(false) }
 
     val settings =
         remember(tableConfig) {
@@ -298,7 +300,16 @@ fun SampleApp(
                                 AppToolbar(
                                     onSettingsClick = { scope.launch { drawerState.open() } },
                                     pagingDemo = pagingDemo,
-                                    onPagingDemoChange = { pagingDemo = it },
+                                    // One demo at a time takes the table's place.
+                                    onPagingDemoChange = {
+                                        pagingDemo = it
+                                        if (it) treeDemo = false
+                                    },
+                                    treeDemo = treeDemo,
+                                    onTreeDemoChange = {
+                                        treeDemo = it
+                                        if (it) pagingDemo = false
+                                    },
                                     onNestedFilterDemo = { state.setFilterExpression(nestedFilterDemo()) },
                                     onUnresolvedFilterDemo = { state.setFilterExpression(unresolvedFilterDemo()) },
                                 )
@@ -307,6 +318,8 @@ fun SampleApp(
 
                                 if (pagingDemo) {
                                     PagingDemo(Modifier.weight(1f))
+                                } else if (treeDemo) {
+                                    TreeDemo(Modifier.weight(1f))
                                 } else {
                                     MainTable(
                                         state = state,
@@ -390,7 +403,7 @@ fun SampleApp(
                             }
 
                             // Floating selection action bar at the bottom with Liquid Glass effect
-                            if (!pagingDemo) {
+                            if (!pagingDemo && !treeDemo) {
                                 SelectionActionBar(
                                     selectedCount = tableData.selectedIds.size,
                                     onDeleteClick = {
