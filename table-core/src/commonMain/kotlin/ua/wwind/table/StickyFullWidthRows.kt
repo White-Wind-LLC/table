@@ -49,7 +49,10 @@ public sealed class StickyFullWidthRows<T> {
     ) : StickyFullWidthRows<T>()
 }
 
-/** An open heading handed to [StickyFullWidthRows.Merged.content]: a full-width row, its index in the table and its level. */
+/**
+ * An open heading handed to [StickyFullWidthRows.Merged.content]: a full-width row, its index in the
+ * table and its level.
+ */
 @Immutable
 public class StickyFullWidthRow<T>(
     public val rowIndex: Int,

@@ -61,6 +61,7 @@ import ua.wwind.table.component.TableHeader
 import ua.wwind.table.component.TableHeaderDefaults
 import ua.wwind.table.component.TableHeaderIcons
 import ua.wwind.table.component.body.GroupStickyOverlay
+import ua.wwind.table.component.body.StickyFullWidthOverlay
 import ua.wwind.table.component.body.StickyRowsModel
 import ua.wwind.table.component.body.TableBody
 import ua.wwind.table.component.body.TableBodyEmbedded
@@ -275,11 +276,12 @@ public fun <T : Any, C, E> EditableTable(
         rememberStickyRowsModel(
             state = state,
             fullWidthRows = fullWidthRows,
-            peekItemAt = peekItemAt ?: effectiveItemAt,
+            peekItemAt = peekItemAt,
+            itemAt = effectiveItemAt,
             itemsCount = itemsCount,
-            groupSpec = visibleColumns.firstOrNull { it.key == state.groupBy },
+            visibleColumns = visibleColumns,
             embedded = embedded,
-            rowBlocksActive = activeBlocks != null,
+            rowBlocks = activeBlocks,
         )
 
     CompositionLocalProvider(
@@ -950,6 +952,20 @@ private fun <T : Any, C, E> TableBodySection(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (stickyRows != null) {
+            StickyFullWidthOverlay(
+                model = stickyRows,
+                visibleColumns = visibleColumns,
+                state = state,
+                colors = colors,
+                customization = customization,
+                tableData = tableData,
+                verticalState = verticalState,
+                horizontalState = horizontalState,
+                enableScrolling = enableScrolling,
+            )
+        }
+        // Drawn after the pinned headings: one pushed out by the next group slides under this header.
         if (state.groupBy != null && !state.settings.isInteractionLockByRowReorderEnabled) {
             GroupStickyOverlay(
                 itemsCount = itemsCount,

@@ -48,15 +48,17 @@ internal fun openHeadings(
 ): List<HeadingRef> {
     val taken = ArrayList<HeadingRef>()
     var shallowest = Int.MAX_VALUE
-    for (index in row downTo 0) {
+    var index = row
+    var open = index >= 0
+    while (open) {
         val level = levelAt(index)
-        if (level == ROW_NOT_LOADED) break
-        if (level != ROW_PLAIN && level < shallowest) {
+        val loaded = level != ROW_NOT_LOADED
+        if (loaded && level != ROW_PLAIN && level < shallowest) {
             taken += HeadingRef(index, level)
             shallowest = level
-            if (level <= 0) break
         }
-        if (startsGroup(index)) break
+        open = loaded && shallowest > 0 && index > 0 && !startsGroup(index)
+        index--
     }
     taken.reverse()
     return taken
@@ -81,12 +83,7 @@ internal fun stackedPinned(
     val slots = ArrayList<PinnedHeading>()
     var y = topInset
     while (y < viewportHeight) {
-        val under = rows.firstOrNull { it.itemTop <= y && y < it.bottom } ?: break
-        val open = openHeadings(under.index, levelAt, startsGroup)
-        // A deeper slot belongs to the headings already pinned; once they differ, a section is ending.
-        if (open.size <= slots.size || !open.startsWith(slots)) break
-        val heading = open[slots.size]
-        if (heading.rowIndex == under.index && under.top >= y) break
+        val heading = headingForSlot(rows, y, slots.map { it.heading }, levelAt, startsGroup) ?: break
         // A zero height would never move the edge down.
         val height = max(1, heightOf(heading.rowIndex))
         slots += PinnedHeading(heading, slotTop = y, top = y, height = height)
@@ -99,8 +96,21 @@ internal fun stackedPinned(
     }
 }
 
-private fun List<HeadingRef>.startsWith(slots: List<PinnedHeading>): Boolean =
-    slots.indices.all { this[it] == slots[it].heading }
+/** The heading to pin in the slot whose top edge is [y], below the [pinned] ones; null ends the stack. */
+private fun headingForSlot(
+    rows: List<RowBox>,
+    y: Int,
+    pinned: List<HeadingRef>,
+    levelAt: (row: Int) -> Int,
+    startsGroup: (row: Int) -> Boolean,
+): HeadingRef? {
+    val under = rows.firstOrNull { it.itemTop <= y && y < it.bottom } ?: return null
+    val open = openHeadings(under.index, levelAt, startsGroup)
+    // A deeper slot belongs to the headings already pinned; once they differ, a section is ending.
+    val next = open.getOrNull(pinned.size)?.takeIf { open.subList(0, pinned.size) == pinned }
+    // A heading resting in its slot is not copied: it has to scroll above the slot first.
+    return next?.takeUnless { it.rowIndex == under.index && under.top >= y }
+}
 
 /** Top of the first visible row that ends [heading]'s section, or null when none is in view. */
 private fun sectionEndTop(
@@ -108,15 +118,19 @@ private fun sectionEndTop(
     rows: List<RowBox>,
     levelAt: (row: Int) -> Int,
     startsGroup: (row: Int) -> Boolean,
-): Int? {
-    for (row in rows) {
-        if (row.index <= heading.rowIndex) continue
-        if (startsGroup(row.index)) return row.itemTop
-        val level = levelAt(row.index)
-        if (level != ROW_PLAIN && level != ROW_NOT_LOADED && level <= heading.level) return row.top
+): Int? =
+    rows.firstNotNullOfOrNull { row ->
+        when {
+            row.index <= heading.rowIndex -> null
+
+            startsGroup(row.index) -> row.itemTop
+
+            // A level, not one of the two markers below every level.
+            levelAt(row.index) in (ROW_PLAIN + 1)..heading.level -> row.top
+
+            else -> null
+        }
     }
-    return null
-}
 
 /**
  * The headings a merged header lists, outermost first; empty when it is not shown.
