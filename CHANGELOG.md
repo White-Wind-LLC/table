@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file.
   `components-resources`, so a project using Compose resources got a duplicate `unique_name=library_commonMain`
   warning in every metadata compilation. A project that used `@Preview` through this library adds
   `org.jetbrains.compose.ui:ui-tooling-preview` itself.
+- Fixed: selecting a cell scrolls the table to its column where it stands now. After a column was moved, hidden,
+  shown or added, a click on a cell scrolled the table to where the column stood when the table was first composed,
+  and a cell of a column added later was never scrolled to
+  ([#187](https://github.com/White-Wind-LLC/table/issues/187)).
 
 ### 3.12.0 — 2026-12-09
 
