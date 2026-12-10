@@ -13,6 +13,8 @@ public class FullWidthRows<T>(
     public val isFullWidth: (item: T) -> Boolean,
     /** The row's content, laid out in a box as wide as the viewport; `rowIndex` is the item's index in the table. */
     public val content: @Composable (rowIndex: Int, item: T) -> Unit,
+    /** How these rows pin to the top while their section scrolls; null pins nothing. See "Pinning" below. */
+    public val sticky: StickyFullWidthRows<T>? = null,
 )
 ```
 
@@ -159,8 +161,99 @@ fun SectionTree(sections: List<Section>) {
 - While focus is inside a full-width row, on a text field or a button of `content`, its keys go to
   that control: the table neither moves the selection nor starts an edit until focus leaves the row.
 
+## Pinning
+
+Headings can stay at the top of the table while the rows of their section scroll under them. Pass
+`sticky` and tell the table the **level** of each heading: 0 for the outermost, a larger number for
+each level below. There are two modes.
+
+**Stacked**: every open level is a pinned header of its own, outermost on top, drawn with the same
+`content` as the row.
+
+```kotlin
+FullWidthRows<Node>(
+    isFullWidth = { it is Node.Heading },
+    content = { rowIndex, node -> /* as above */ },
+    sticky = StickyFullWidthRows.Stacked(level = { (it as Node.Heading).depth }),
+)
+```
+
+**Merged**: one pinned header for all open levels, which you draw from the open headings, outermost
+first: a breadcrumb, for example.
+
+```kotlin
+sticky = StickyFullWidthRows.Merged(
+    level = { (it as Node.Heading).depth },
+    content = { headings ->
+        Text(
+            text = headings.joinToString(" \u203A ") { (it.item as Node.Heading).title },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    },
+)
+```
+
+Each entry of `headings` is a `StickyFullWidthRow` with the heading's `item`, its `rowIndex` in the
+table and its `level`.
+
+**Levels**
+
+- A full-width row with a level is a heading. Its section runs until the next heading of the same or
+  a lower level; a deeper heading opens a section inside it.
+- The table has no tree: it finds the open headings by walking back through the list from the top of
+  the viewport. So list a section's own rows before its sub-sections, as `flatten` above does, and
+  give the outermost headings level 0, where the walk stops.
+- `level` returning `null` makes a full-width row that never pins and closes no section: a note
+  between rows, for example.
+- `level` is asked often, only for items `isFullWidth` accepted: keep it cheap.
+
+**Behavior**
+
+- A heading pins once its row has scrolled above its place at the top; at rest nothing is drawn twice.
+- Stacked: the next heading of the same or a lower level pushes the pinned one out, and takes its
+  place. Merged: the header stays where it is and its content changes as headings pass under it; it is
+  as tall as its content, at least `TableDimensions.rowHeight`.
+- Pinned headings keep still when the table scrolls horizontally, and take clicks like the rows do.
+- A pinned heading is a second composition of the row's `content`: state it `remember`s is not shared
+  with the row. Keep what a heading shows, such as the collapsed set, outside `content`.
+- Screen readers do not see pinned headings; the rows themselves are in the list.
+
+**Collapsing from a pinned heading**
+
+When a section is collapsed from its pinned heading, the heading's own row is above the viewport. The
+table does not scroll by itself: bring the row back with `ensureRowFullyVisible`, which stops below
+whatever is pinned above that row.
+
+```kotlin
+val scope = rememberCoroutineScope()
+val density = LocalDensity.current
+
+fun toggle(section: Node.Heading, rowIndex: Int) {
+    val collapsing = section.id !in collapsed
+    collapsed = if (collapsing) collapsed + section.id else collapsed - section.id
+    if (collapsing) scope.launch { ensureRowFullyVisible(rowIndex, verticalState, state, density) }
+}
+```
+
+**Keyboard**
+
+- A row reached with the arrow keys or `PageUp` stops below the pinned headings, and a page counts only
+  the rows that are not under them.
+- While focus is inside a pinned heading, its keys go to the control that holds it, as in the row. If
+  that heading scrolls away, the focus goes back to the table.
+
+**Limits**
+
+- Nothing pins in an embedded table (`embedded = true`): it has no viewport of its own.
+- Nothing pins while [row blocks](row-blocks.md) are active, or while `rowReorderEnabled` is on.
+- The table reads rows above the viewport to find the open headings. With a lazy source, reading must
+  not load: pass `peekItemAt`, which returns a row only if it is already loaded. The
+  [table-paging](../modules/table-paging.md) adapter does this for you; a heading on a page that is not
+  loaded does not pin until it is.
+
 ## Combining with other features
 
 - **Grouping** (`groupBy`) and [row blocks](row-blocks.md) work as before; a full-width row is one more
   item in the list they see.
-- **Pinning**: full-width rows do not pin (sticky) while scrolling. This is planned separately.
+- **Pinning with grouping**: pinned headings sit under the sticky group header, and a group boundary
+  closes every level: a heading never stays pinned over the rows of the next group.

@@ -70,6 +70,13 @@ Keying the list no longer reports a viewport at all. The other half of that loop
 is fixed in `paging-core` 2.3.1 ([paging-kmp#45](https://github.com/White-Wind-LLC/paging-kmp/issues/45));
 either fix alone stops the reload loop, and `table-paging` is built against 2.4.0.
 
+## Pinned full-width rows
+
+[Pinned full-width rows](../guides/full-width-rows.md#pinning) work in a paged table. To find the
+open headings the table reads rows above the viewport; the adapter answers those reads from the rows
+already loaded, like the keys above, so pinning never moves the pager. A heading on a page that is
+not loaded pins once the page arrives.
+
 ## Row blocks
 
 The adapter forwards the same `rowBlocks: RowBlocks<T>?` parameter as the core table, with the same

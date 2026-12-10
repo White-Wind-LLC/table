@@ -44,7 +44,9 @@ compose: while `groupBy` is active, `rowBlocks` is suppressed and row drag is di
 menu's group-by item is disabled while the table derives at least one block, and
 `TableState.rowBlocksSuppressedByGroupBy` reports the conflict when it happens programmatically.
 
-Group headers are sticky and remain visible during scrolling. Configure group content alignment via table settings:
+Group headers are sticky and remain visible during scrolling. Pinned
+[full-width rows](full-width-rows.md#pinning) stack under the sticky group header. Configure group content
+alignment via table settings:
 
 ```kotlin
 val state = rememberTableState(
