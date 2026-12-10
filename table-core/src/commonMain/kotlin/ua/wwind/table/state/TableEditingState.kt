@@ -32,6 +32,9 @@ public class TableEditingState<C>
         public var column: C? by mutableStateOf(null)
             private set
 
+        /** Text typed to start editing a cell, waiting for that cell's editor. See [startWithInput]. */
+        internal val typedInput: TypedEditInput = TypedEditInput()
+
         /** Callback when row editing starts. Only called when item is non-null. */
         public var onRowEditStart: ((rowIndex: Int) -> Unit)? = null
             private set
@@ -101,6 +104,7 @@ public class TableEditingState<C>
             }
 
             // Start new edit
+            typedInput.clear()
             this.rowIndex = rowIndex
             this.column = column
             selection.selectCell(rowIndex, column)
@@ -123,6 +127,7 @@ public class TableEditingState<C>
             val allowed = callback?.invoke(currentRow) ?: true
 
             if (allowed) {
+                typedInput.clear()
                 rowIndex = null
                 column = null
             }
@@ -183,8 +188,24 @@ public class TableEditingState<C>
             if (currentRow != null) {
                 onEditCancel?.invoke(currentRow)
             }
+            typedInput.clear()
             rowIndex = null
             column = null
+        }
+
+        /**
+         * [start]s editing [column] of [rowIndex] with [text] typed into it: the cell's editor takes it
+         * from [typedInput].
+         */
+        internal fun startWithInput(
+            item: Any?,
+            rowIndex: Int,
+            column: C,
+            text: String,
+        ): Boolean {
+            if (!start(item, rowIndex, column)) return false
+            typedInput.set(rowIndex, column, text)
+            return true
         }
 
         /**
@@ -201,5 +222,6 @@ public class TableEditingState<C>
          */
         internal fun remapRow(remap: (Int) -> Int) {
             rowIndex = rowIndex?.let(remap)
+            typedInput.clear()
         }
     }

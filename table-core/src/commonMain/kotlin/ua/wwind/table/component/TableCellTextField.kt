@@ -10,7 +10,10 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -23,6 +26,8 @@ import androidx.compose.ui.text.input.VisualTransformation
  * Based on [TableTextField] with the following table-specific behavior:
  * - Integrates with table's focus management system via [syncEditCellFocus]
  * - Keeps the same visual style as other table inputs (no border, compact padding)
+ * - When the edit started by typing a character, shows that character in place of [value], with the
+ *   cursor after it, and reports it through [onValueChange] (see [rememberEditCellInitialInput])
  */
 @Composable
 public fun TableCellTextField(
@@ -51,7 +56,9 @@ public fun TableCellTextField(
     colors: TextFieldColors = TextFieldDefaults.colors(),
     contentPadding: PaddingValues = TableTextFieldDefaults.reducedContentPadding(),
 ) {
-    TableTextField(
+    // Taken even when the field cannot accept it, so no other editor of the cell applies it later.
+    val typed = rememberEditCellInitialInput()
+    TableTextFieldImpl(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.syncEditCellFocus().fillMaxSize(),
@@ -77,6 +84,7 @@ public fun TableCellTextField(
         colors = colors,
         contentPadding = contentPadding,
         showBorder = false,
+        initialInput = typed?.takeIf { enabled && !readOnly },
     )
 }
 
@@ -114,6 +122,10 @@ public fun TableCellTextField(
     colors: TextFieldColors = TextFieldDefaults.colors(),
     contentPadding: PaddingValues = TableTextFieldDefaults.reducedContentPadding(),
 ) {
+    // This field keeps no cursor of its own to move after the typed text; it still reaches the caller.
+    val typed = rememberEditCellInitialInput()?.takeIf { enabled && !readOnly }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(Unit) { typed?.let { currentOnValueChange(it) } }
     TableTextField(
         value = value,
         onValueChange = onValueChange,

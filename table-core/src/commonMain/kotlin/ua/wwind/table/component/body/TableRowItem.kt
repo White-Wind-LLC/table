@@ -418,6 +418,8 @@ private fun <C, T : Any, E> RenderTableRowItem(
                         val isCurrentEditingCell = state.editing.column == spec.key && state.editing.rowIndex == index
                         if (isCurrentEditingCell) {
                             focusRequester.requestFocus()
+                            // The editor composed already and took the typed text if it wanted it.
+                            state.editing.typedInput.clear()
                         }
                     }
 

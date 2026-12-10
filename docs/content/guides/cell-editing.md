@@ -8,7 +8,8 @@ The table supports row‑scoped cell editing with custom edit UI, validation and
   footers, and edit cells. This allows passing validation errors, aggregated values, or any other table-wide state.
 - **Editable columns DSL**: declare columns with `editableTableColumns<T, C, E> { ... }` and per‑cell `editCell`.
 - **Callbacks**: validate and react to edit lifecycle with `onRowEditStart`, `onRowEditComplete`, `onEditCancel`.
-- **Keyboard**: Enter or F2 starts editing the selected cell, Tab / Shift+Tab move between editable cells, Enter
+- **Keyboard**: Enter or F2 starts editing the selected cell, and so does typing a character, which replaces the
+  value; Tab / Shift+Tab move between editable cells, Enter
   commits the row, Escape cancels — see [Keyboard](#keyboard).
 
 #### TableCellTextField: text field adapted for table editing
@@ -157,9 +158,40 @@ The `syncEditCellFocus()` modifier performs the following table‑specific work:
 By either using `TableCellTextField` or reusing `syncEditCellFocus()` in your own composables, custom edit UIs stay
 consistent with the default table editing behavior.
 
+#### Typing to start editing
+
+Typing a printable character on a selected, editable cell starts editing it with that character, as in a
+spreadsheet. `TableCellTextField` handles it: the character replaces the value, the cursor goes after it, and
+`onValueChange` receives it, so your model sees the new text as with any other edit.
+
+A custom editor that holds its own text reads the character with `rememberEditCellInitialInput()` and seeds its state
+with it. The text is handed out once, to the editor of the cell it was typed on; it is `null` when the edit started
+another way, and for the other cells of the row.
+
+```kotlin
+editCell { person, _, onComplete ->
+    val typed = rememberEditCellInitialInput()
+    var text by remember(person) { mutableStateOf(typed ?: person.name) }
+    // Report the typed text as soon as the editor is in place, as onValueChange would.
+    DisposableEffect(Unit) {
+        typed?.let { onEvent(UpdateName(it)) }
+        onDispose {}
+    }
+    CustomCellEditor(
+        value = text,
+        onValueChange = {
+            text = it
+            onEvent(UpdateName(it))
+        },
+    )
+}
+```
+
+An editor that takes no text (a dropdown, a checkbox) can ignore it: the edit starts and the character is not used.
+
 Runtime behavior:
 
-- Double‑click on an editable cell, or press **Enter**/**F2** on it, to enter **row edit mode**.
+- Double‑click on an editable cell, press **Enter**/**F2** on it, or type a character, to enter **row edit mode**.
 - All editable cells in the row render their `editCell` content.
 - An editor that calls `onComplete()` (for example on IME **Done**) moves the edit to the next editable column.
 - After the last editable cell, `onRowEditComplete` is invoked; returning `false` keeps the row in edit mode.
@@ -173,6 +205,7 @@ has focus:
 | Key | Action |
 |---|---|
 | Enter / F2 | Start editing the selected cell, if the table, the column and `canEdit` allow it |
+| A printable character | Start editing the selected cell, if it can be edited, with that character in place of its value |
 | Enter | On a cell that cannot be edited, call `onRowClick` |
 | Space | Toggle the row's selection: the checkmark in `Multiple`, the selected row in `Single` |
 
