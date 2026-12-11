@@ -6,6 +6,10 @@
 - Auto‑width only sizes columns without an explicit width: widths from `initialWidths`, `state.columns.setWidths(...)`,
   `state.columns.resize(...)` or the resizer are kept. `state.columns.explicitWidths` lists them, without the widths
   auto‑width chose.
+- A header is measured by its title text alone, so a custom header that shows more than its title, such as a badge
+  beside it, can end up narrower than it needs. Call `measureHeader()` to measure the header you declare instead: the
+  fitted width keeps the title whole, and an auto‑fitted width grows when the header grows later. An explicit width
+  stays as it is. The header is measured by its intrinsic width and must not open a popup while it is measured.
 - Alternatively, use `state.columns.recalculateAutoWidths()` to manually trigger width recalculation based on
   current content measurements (useful for deferred/paginated data loading scenarios). The recalculation also
   replaces explicit widths of auto‑width columns.

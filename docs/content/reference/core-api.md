@@ -49,7 +49,8 @@
           and the panel. A group of conditions on this column alone is drawn as a group and does not use it.
         - Deprecated, removed in 4.0: `activeFilterChip { ctx -> ... }` with `TableFilterChipContext` and
           `DefaultActiveFilterChip`; use `filterChipContent` or `TableFilterChipStyle.chip`.
-        - Sizing: `width(min, pref)`, `autoWidth(max)`, `resizable(Boolean)`, `align(Alignment.Horizontal)`.
+        - Sizing: `width(min, pref)`, `autoWidth(max)`, `measureHeader()` (fit to the declared header rather than the
+          title text), `resizable(Boolean)`, `align(Alignment.Horizontal)`.
         - Row height hints: `rowHeight(min, max)` used when `rowHeightMode = Dynamic`.
         - Decorations: `headerDecorations(Boolean)` to hide built‑ins when fully customizing header.
 - **Header customization**

@@ -88,6 +88,19 @@ public class TableColumnsState<C>
         }
 
         /**
+         * Widen [column] to [width] when auto-fit set its current width and it is narrower: a header measured
+         * by `measureHeader` that grows after the fit keeps showing whole. An explicit width stays as it is.
+         */
+        internal fun widenAutoFit(
+            column: C,
+            width: Dp,
+        ) {
+            val current = widths[column] ?: return
+            if (autoFitWidths[column] != current || current >= width) return
+            applyAutoFit(mapOf(column to width))
+        }
+
+        /**
          * Tracks the maximum measured minimal content width per column across visible rows. Used to
          * auto-fit columns on demand.
          */
