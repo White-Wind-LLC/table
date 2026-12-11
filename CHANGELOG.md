@@ -2,13 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
-### Unreleased
+### 3.14.0 — 2026-12-11
+
+Fit a column to the header it declares with `measureHeader()`. Source compatible; recompile libraries that construct
+`ColumnSpec`.
 
 - Added: `measureHeader()` in the column builder (`ColumnSpec.measureHeader`). Fitting the width measures the header
   the column declares rather than its title text, so a badge beside the title counts and the title stays whole. An
   auto-fitted width also grows when such a header grows after the fit; an explicit width stays. The copy of the header
   the table measures stays out of the semantics tree, so screen readers and UI tests see the shown header only.
   `ColumnSpec` has a new last parameter, so its JVM constructor changed: recompile libraries that construct it.
+
+Compare: [v3.13.0...v3.14.0](https://github.com/White-Wind-LLC/table/compare/v3.13.0...v3.14.0)
 
 ### 3.13.0 — 2026-12-11
 
