@@ -42,6 +42,7 @@ import ua.wwind.table.filter.data.TableFilterType
  * and in a group's popover; null draws the table's chip
  * @param filterChipContent optional content of this column's condition chips, drawn inside the table's chip
  * in the active filters row and in a group's popover
+ * @param measureHeader whether fitting the width measures the declared [header] instead of the [title] text
  */
 @Immutable
 public data class ColumnSpec<T : Any, C, E>(
@@ -95,6 +96,12 @@ public data class ColumnSpec<T : Any, C, E>(
     val activeFilterChip: (@Composable (TableFilterChipContext<C>) -> Unit)? = null,
     /** Optional content of this column's condition chips, drawn inside the table's chip. */
     val filterChipContent: TableFilterChipContent<C>? = null,
+    /**
+     * Whether fitting the width to content measures the declared [header] rather than the [title] text. For a
+     * header that shows more than its title, such as a badge beside it, so the fitted width keeps the title
+     * whole. The header is measured by its intrinsic width and must not open a popup while it is measured.
+     */
+    val measureHeader: Boolean = false,
 )
 
 /**
@@ -185,6 +192,7 @@ public open class ReadonlyColumnBuilder<T : Any, C, E>
         @Suppress("DEPRECATION")
         protected var activeFilterChip: (@Composable (TableFilterChipContext<C>) -> Unit)? = null
         protected var filterChipContent: TableFilterChipContent<C>? = null
+        protected var measureHeader: Boolean = false
 
         /** Set simple text header. */
         public fun header(text: String) {
@@ -335,6 +343,15 @@ public open class ReadonlyColumnBuilder<T : Any, C, E>
             headerDecorations = value
         }
 
+        /**
+         * Fit the width to the declared [header] rather than to the [title] text, for a header that shows more
+         * than its title. An auto-fitted width also grows when the header does, unless the width was set
+         * explicitly. See [ColumnSpec.measureHeader].
+         */
+        public fun measureHeader() {
+            measureHeader = true
+        }
+
         /** Enable or disable click-to-sort for the whole header cell. */
         public fun headerClickToSort(value: Boolean) {
             headerClickToSort = value
@@ -374,6 +391,7 @@ public open class ReadonlyColumnBuilder<T : Any, C, E>
                 footer = footer,
                 activeFilterChip = activeFilterChip,
                 filterChipContent = filterChipContent,
+                measureHeader = measureHeader,
             )
     }
 

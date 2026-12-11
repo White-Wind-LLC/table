@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -117,14 +118,14 @@ internal fun <T : Any, C, E> HeaderCell(
             item = Unit,
             tableData = tableData,
             measureKey = listOf(spec.key, "header", titleText, onOpenMenu != null),
-            onMeasure = { measuredMinWidth ->
-                val adjusted = maxOf(measuredMinWidth, spec.minWidth)
-                state.columns.updateMaxContentWidth(spec.key, adjusted, source = "Header")
-            },
-        ) { _, _ ->
+            // A declared header can change while its title stays the same.
+            followContent = spec.measureHeader,
+            onMeasure = { measuredMinWidth -> reportHeaderWidth(spec, state, measuredMinWidth) },
+        ) { _, data ->
             HeaderMeasureContent(
                 spec,
                 info,
+                tableData = data,
                 showMenuButton = onOpenMenu != null,
                 dimensions = state.effectiveDimensions,
             )
@@ -171,6 +172,22 @@ internal fun <T : Any, C, E> HeaderCell(
                 color = if (pinnedEdge == PinnedEdge.End) colors.pinnedDividerColor else colors.dividerColor,
             )
         }
+    }
+}
+
+/**
+ * Records the measured width of [spec]'s header. A header measured by `measureHeader` that grows after the fit
+ * also widens its auto-fitted column, up to its cap.
+ */
+private fun <C> reportHeaderWidth(
+    spec: ColumnSpec<*, C, *>,
+    state: TableState<C>,
+    measured: Dp,
+) {
+    val adjusted = maxOf(measured, spec.minWidth)
+    state.columns.updateMaxContentWidth(spec.key, adjusted, source = "Header")
+    if (spec.measureHeader && spec.autoWidth) {
+        state.columns.widenAutoFit(spec.key, spec.autoMaxWidth?.let { minOf(adjusted, it) } ?: adjusted)
     }
 }
 
@@ -312,9 +329,10 @@ internal fun <C, E> ColumnFilterPanel(
 }
 
 @Composable
-private fun HeaderMeasureContent(
-    spec: ColumnSpec<*, *, *>,
+private fun <E> HeaderMeasureContent(
+    spec: ColumnSpec<*, *, E>,
     info: TableHeaderCellInfo<Any?>,
+    tableData: E,
     showMenuButton: Boolean,
     dimensions: TableDimensions,
 ) {
@@ -323,7 +341,14 @@ private fun HeaderMeasureContent(
     Row(
         modifier = if (spec.headerDecorations) Modifier.padding(horizontal = padding) else Modifier,
     ) {
-        spec.title?.invoke()?.let { Text(it) }
+        if (spec.measureHeader) {
+            // The copy is never placed: it keeps out of the semantics tree, which holds the shown header.
+            Box(Modifier.clearAndSetSemantics {}) {
+                CompositionLocalProvider(LocalTableHeaderCellInfo provides info) { spec.header(tableData) }
+            }
+        } else {
+            spec.title?.invoke()?.let { Text(it) }
+        }
         if (spec.headerDecorations) {
             info.sortIcon.invoke()
             if (showMenuButton) Spacer(Modifier.width(dimensions.headerIconTargetSize))
