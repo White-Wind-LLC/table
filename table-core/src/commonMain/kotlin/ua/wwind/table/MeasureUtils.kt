@@ -22,8 +22,9 @@ import ua.wwind.table.state.LocalTableState
  * max content width. The measurement is deferred to the next frame to avoid
  * feedback loops with composition and measurement.
  *
- * A width is reported once per [measureKey]; with [followContent] it is reported again whenever the
- * measured width changes, for content that can change without the key.
+ * A width is reported once per [measureKey] and [item]: a row whose item changes in place, such as a
+ * value that arrives after the row is first shown, is measured again. With [followContent] it is
+ * reported again whenever the measured width changes, for content that can change without either.
  *
  * The measured copy is composed but never placed, so it is kept out of any enclosing
  * SelectionContainer - see [DisableSelection] below.
@@ -71,7 +72,7 @@ internal fun <T, E> MeasureCellMinWidth(
             }
         }
     } else {
-        LaunchedEffect(measureKey, state) {
+        LaunchedEffect(measureKey, item, state) {
             // Defer to the next UI frame (after the current composition/measure/layout pass).
             // This ensures SubcomposeLayout has already produced up-to-date intrinsic measurements,
             // so the value in holder[0] is valid. Triggering on the next frame avoids running too
