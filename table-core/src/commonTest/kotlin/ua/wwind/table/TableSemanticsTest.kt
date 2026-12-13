@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
@@ -224,5 +225,40 @@ class TableSemanticsTest {
             rows.forEach { row ->
                 assertThat(onAllNodesWithText(row.name).fetchSemanticsNodes().size).isLessThanOrEqualTo(1)
             }
+        }
+
+    @Test
+    fun `a clickable row reads an auto-width cell once`() =
+        runComposeUiTest {
+            setContent {
+                val columns =
+                    remember {
+                        tableColumns<Planet, String, Unit> {
+                            column("name", valueOf = { it.name }) {
+                                header("Name")
+                                autoWidth()
+                                cell { item, _ -> Text(item.name) }
+                            }
+                        }
+                    }
+                val state = rememberTableState(columns = persistentListOf("name"))
+                Box(Modifier.size(400.dp)) {
+                    Table(
+                        itemsCount = planets.size,
+                        itemAt = { planets[it] },
+                        state = state,
+                        columns = columns,
+                        onRowClick = {},
+                    )
+                }
+            }
+            waitForIdle()
+            val row = onAllNodes(hasClickAction() and hasText("Venus")).fetchSemanticsNodes().single()
+            assertThat(
+                row.config
+                    .getOrNull(SemanticsProperties.Text)
+                    .orEmpty()
+                    .map { it.text },
+            ).isEqualTo(listOf("Venus"))
         }
 }

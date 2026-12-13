@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 - Removed: the `iosX64` (Intel iOS simulator) target. Compose Multiplatform 1.13 no longer publishes it, so a build
   that configured it, the default off Apple Silicon (Linux CI included), failed to resolve its dependencies.
+- Fixed: a clickable row read each auto-width or resizable cell twice to a screen reader (`Pending, Pending`): the
+  copy measured for the column width added its text to the row's merged label.
 - Fixed: an auto-width cell is measured again when its row's item changes. A value that arrived after the row was
   first shown, such as a name resolved from a reference, kept the width of the placeholder shown while it loaded, so
   `recalculateAutoWidths()` or a new data pass fitted the column to the placeholder.

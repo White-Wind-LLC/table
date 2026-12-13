@@ -10,8 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import ua.wwind.table.state.LocalTableState
 
@@ -27,7 +29,7 @@ import ua.wwind.table.state.LocalTableState
  * reported again whenever the measured width changes, for content that can change without either.
  *
  * The measured copy is composed but never placed, so it is kept out of any enclosing
- * SelectionContainer - see [DisableSelection] below.
+ * SelectionContainer - see [DisableSelection] below - and out of the semantics tree.
  */
 @Composable
 internal fun <T, E> MeasureCellMinWidth(
@@ -51,9 +53,12 @@ internal fun <T, E> MeasureCellMinWidth(
         val measurables =
             subcompose("measure") {
                 // Never placed, so this copy has no coordinates to sort selectables by: an enclosing
-                // SelectionContainer would file its text at offset zero, ahead of every real row.
+                // SelectionContainer would file its text at offset zero, ahead of every real row. Its
+                // semantics are cleared too, or a row that merges descendants would read it twice.
                 DisableSelection {
-                    Box { context(DefaultTableCellScope) { content(item, tableData) } }
+                    Box(Modifier.clearAndSetSemantics {}) {
+                        context(DefaultTableCellScope) { content(item, tableData) }
+                    }
                 }
             }
         holder[0] = measurables.maxOfOrNull { it.maxIntrinsicWidth(0) } ?: 0
