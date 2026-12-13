@@ -1,11 +1,12 @@
 package ua.wwind.convention
 
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinMultiplatform
+import com.vanniktech.maven.publish.SourcesJar
+
 plugins {
     // Vanniktech Maven Publish plugin
     id("com.vanniktech.maven.publish")
-
-    // Needed to generate Javadoc (Dokka HTML → javadocJar)
-    id("org.jetbrains.dokka")
 }
 
 val pomName: String = providers.gradleProperty("POM_NAME").get()
@@ -31,6 +32,20 @@ mavenPublishing {
     // Targets Maven Central via Sonatype; host can be customized if needed
     publishToMavenCentral()
     signAllPublications()
+
+    // Maven Central requires a -javadoc.jar but not its content. An empty one per publication keeps
+    // releases small (Dokka jars were ~28 MB of the ~52 MB per release and count against the
+    // namespace's monthly limit). KDoc in the IDE comes from -sources.jar; the API reference is
+    // published on the docs site (deploy-docs.yml, `dokkaGenerateHtml`).
+    // Empty androidVariantsToPublish matches what Vanniktech picks on its own for
+    // com.android.kotlin.multiplatform.library, so the published variants stay as they were.
+    configure(
+        KotlinMultiplatform(
+            javadocJar = JavadocJar.Empty(),
+            sourcesJar = SourcesJar.Sources(),
+            androidVariantsToPublish = emptyList(),
+        ),
+    )
 
     coordinates(
         project.group.toString(),
@@ -66,13 +81,6 @@ mavenPublishing {
             developerConnection.set(pomScmDevConnection)
         }
     }
-}
-
-// Javadoc jar based on Dokka HTML output (works for KMP and Android/Java)
-tasks.register<org.gradle.jvm.tasks.Jar>("javadocJar") {
-    dependsOn("dokkaGeneratePublicationHtml")
-    from(layout.buildDirectory.dir("dokka/html"))
-    archiveClassifier.set("javadoc")
 }
 
 // Build should fail if tests fail, like in your example
