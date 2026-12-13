@@ -1,27 +1,14 @@
 package ua.wwind.table.convention.kmp.target
 
-import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
     kotlin("multiplatform")
 }
 
-// Determine whether to include `iosX64` (Intel simulator) target.
-// Default: disable on Apple Silicon to avoid unnecessary fat framework tasks and issues.
-private val includeIosX64: Boolean by lazy {
-    val prop = providers.gradleProperty("enableIosX64").orNull
-    val isAppleSilicon = OperatingSystem.current().isMacOsX && System.getProperty("os.arch") == "aarch64"
-    prop?.toBoolean() ?: !isAppleSilicon
-}
-
 kotlin {
-    val iosTargets =
-        buildList {
-            if (includeIosX64) add(iosX64())
-            add(iosArm64())
-            add(iosSimulatorArm64())
-        }
+    // No iosX64: Compose Multiplatform 1.13 no longer publishes it.
+    val iosTargets = listOf(iosArm64(), iosSimulatorArm64())
 
     val xcFramework = XCFramework()
 
