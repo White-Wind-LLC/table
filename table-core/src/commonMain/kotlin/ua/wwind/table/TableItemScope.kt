@@ -75,13 +75,45 @@ public interface TableItemScope {
  * while the same call inside a cell binds to whatever engine that row is rendered under.
  */
 @Stable
-public interface RowBlockHeaderScope : TableItemScope
+public interface RowBlockHeaderScope : TableItemScope {
+    /**
+     * Whether this block is collapsed to its header ([RowBlocks.collapse]). Always false when the
+     * table has no [RowBlockCollapseState]. Inside `blockHeader` read it as [isBlockCollapsed].
+     */
+    public val isCollapsed: Boolean get() = false
 
+    /**
+     * Collapses this block when expanded, expands it when collapsed; does nothing when the table has
+     * no [RowBlockCollapseState]. Inside `blockHeader` call it as [toggleBlockCollapsed].
+     */
+    public fun toggleCollapsed() {}
+}
+
+/** Header scope of one block: drag from [delegate], collapsed state from [collapse] by [blockId]. */
 @Stable
 internal class RowBlockHeaderScopeImpl(
     delegate: TableItemScope,
+    private val blockId: Any,
+    private val collapse: RowBlockCollapseState?,
 ) : RowBlockHeaderScope,
-    TableItemScope by delegate
+    TableItemScope by delegate {
+    override val isCollapsed: Boolean get() = collapse?.isCollapsed(blockId) == true
+
+    override fun toggleCollapsed() {
+        collapse?.toggle(blockId)
+    }
+}
+
+/** Whether the block whose header this is is collapsed — see [RowBlockHeaderScope.isCollapsed]. */
+context(scope: RowBlockHeaderScope)
+public val isBlockCollapsed: Boolean
+    get() = scope.isCollapsed
+
+/** Collapses or expands the block whose header this is — see [RowBlockHeaderScope.toggleCollapsed]. */
+context(scope: RowBlockHeaderScope)
+public fun toggleBlockCollapsed() {
+    scope.toggleCollapsed()
+}
 
 /**
  * Makes this modifier the drag handle for the whole block, from its header band. The node must be a

@@ -22,6 +22,7 @@ import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
 import ua.wwind.table.ColumnSpec
 import ua.wwind.table.DefaultTableItemScope
+import ua.wwind.table.RowBlockCollapseState
 import ua.wwind.table.RowBlockHeaderScope
 import ua.wwind.table.RowBlockHeaderScopeImpl
 import ua.wwind.table.TableItemListDragScope
@@ -62,6 +63,8 @@ internal fun <T : Any, C, E> RowUnit(
         @Composable context(RowBlockHeaderScope)
         (blockId: Any, rows: IntRange) -> Unit
     )?,
+    /** Which blocks are collapsed to their header; null = blocks never collapse. */
+    collapse: RowBlockCollapseState?,
     /** View-space within-block move `(fromView, toView)`. Null disables within-block reorder — the
      *  block's rows render without an inner drag engine. */
     onRowMoveWithinBlock: ((fromView: Int, toView: Int) -> Unit)?,
@@ -112,6 +115,8 @@ internal fun <T : Any, C, E> RowUnit(
     // A header cannot render without its block id: runs only form over loaded rows, so a block
     // unit always has one — the null check is for the type system, not a reachable state.
     val header = blockHeader?.takeIf { blockId != null }
+    // A block without a header never collapses: nothing would be left on screen to expand it from.
+    val collapsed = header != null && blockId != null && collapse?.isCollapsed(blockId) == true
     val layoutDirection = LocalLayoutDirection.current
     Column(
         modifier =
@@ -141,7 +146,8 @@ internal fun <T : Any, C, E> RowUnit(
                     ?: state.tableWidth
             // Rendered under the ambient outer scope so the header's drag handle drives the whole
             // block through the outer engine.
-            val headerScope = remember(itemScope) { RowBlockHeaderScopeImpl(itemScope) }
+            val headerScope =
+                remember(itemScope, blockId, collapse) { RowBlockHeaderScopeImpl(itemScope, blockId, collapse) }
             Box(
                 modifier =
                     Modifier
@@ -156,7 +162,11 @@ internal fun <T : Any, C, E> RowUnit(
             }
         }
 
-        if (onRowMoveWithinBlock != null) {
+        if (collapsed) {
+            // Collapsed to its header: the rows are not composed at all, so they take no clicks,
+            // no focus and no within-block drag. The unit still spans them, so the whole-block
+            // drag carries every row and drops beside the block land before or after all of it.
+        } else if (onRowMoveWithinBlock != null) {
             // Embedded-style: onSettle reports the net move at drop, so the settle applies once.
             val blockItems = EmbeddedUnitList(rows.map { itemAt(it) }, withinBlockRefusalCount)
             // Read live: ReorderableColumn freezes onSettle, but a whole-block move shifts rows.first.

@@ -31,6 +31,10 @@ public class RowBlocks<T : Any>(
     )? = null,
     /** One event per within-block row reorder; null disables it. The row never leaves its block. */
     public val onRowReorderWithinBlock: ((RowWithinBlockMove) -> Unit)? = null,
+    /** Which blocks are collapsed to their header; null = blocks never collapse. A collapsed block
+     *  renders [blockHeader] only, still drags as a whole and still takes drops beside it. A block
+     *  without a header never collapses. */
+    public val collapse: RowBlockCollapseState? = null,
 )
 
 /**
