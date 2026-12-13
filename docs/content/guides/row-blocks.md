@@ -19,6 +19,8 @@ public class RowBlocks<T : Any>(
     )? = null,
     /** One event per within-block row reorder; null = within-block reorder disabled. */
     public val onRowReorderWithinBlock: ((RowWithinBlockMove) -> Unit)? = null,
+    /** Which blocks are folded to their header; null = blocks never collapse. */
+    public val collapse: RowBlockCollapseState? = null,
 )
 ```
 
@@ -60,7 +62,7 @@ in the source. The contract between them has three parts:
 public class RowBlockMove(
     /** Block id of the dragged unit; null when a standalone row moved. */
     public val blockId: Any?,
-    /** Keys of the VISIBLE moved rows, in order. */
+    /** Keys of the moved rows in the rendered list — collapsed rows included, filtered-out rows not. */
     public val movedKeys: List<Any>,
     /** Key of the row the unit now sits after, in the rendered order; null = start. */
     public val afterKey: Any?,
@@ -332,7 +334,7 @@ a block, because the remaining members are adjacent in the rendered list. When a
 of a block:
 
 - the block renders — and drags — as its visible rows;
-- `RowBlockMove.movedKeys` names the **visible** members only;
+- `RowBlockMove.movedKeys` names the members that passed the filter only;
 - `applyRowBlockMove` still relocates the **whole** block in the source: hidden members travel with
   it, and clearing the filter shows them at the destination.
 
@@ -341,6 +343,71 @@ To filter at block granularity instead — a block survives in full when *any* m
 ```kotlin
 val displayed = people.filteredWholeRowBlocks({ it.groupId }, { it.name.contains(query) })
 ```
+
+## Collapsing a block to its header
+
+A block can fold to its header band and open again, so a list of a few large blocks can be
+reordered at block level without scrolling through every row. Which blocks are collapsed is your
+state, held in a `RowBlockCollapseState` and passed as `RowBlocks.collapse`:
+
+```kotlin
+val collapse = rememberRowBlockCollapseState() // or a RowBlockCollapseState() held in a view model
+val rowBlocks =
+    remember {
+        RowBlocks<Person>(
+            blockOf = { it.groupId },
+            onCommit = { move -> people.applyRowBlockMove(move, { it.id }, { it.groupId }) },
+            collapse = collapse,
+            blockHeader = { blockId, rows ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(TableIcons.DragIndicator),
+                        contentDescription = "Drag block",
+                        modifier = Modifier.draggableHandle(),
+                    )
+                    IconButton(onClick = { toggleBlockCollapsed() }) {
+                        Icon(
+                            if (isBlockCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                            contentDescription = if (isBlockCollapsed) "Expand" else "Collapse",
+                        )
+                    }
+                    // rows is the block's full range even while collapsed, so a count still works.
+                    Text(if (isBlockCollapsed) "$blockId (${rows.count()})" else blockId.toString())
+                }
+            },
+        )
+    }
+
+// "Collapse all" / "Expand all" from your own toolbar:
+Button(onClick = { collapse.collapseAll(people.mapNotNull { it.groupId }) }) { Text("Collapse all") }
+Button(onClick = { collapse.expandAll() }) { Text("Expand all") }
+```
+
+- **The state is keyed by block id**, not by position, so it survives every update of the rendered
+  list. An id absent from the current data is ignored and applies again when the block returns.
+  `RowBlockCollapseState` is snapshot-backed: hold it in `remember`, or in a view model to keep it
+  across navigation. Block ids are `Any`, so persisting it across process death is up to you.
+- **Inside `blockHeader`**, `isBlockCollapsed` and `toggleBlockCollapsed()` read and flip the
+  block's state (the header's `RowBlockHeaderScope` also has them as `isCollapsed` /
+  `toggleCollapsed()`). The library draws no chevron of its own.
+- **A block without a `blockHeader` never collapses**: nothing would be left on screen to open it.
+- **A collapsed block still drags as a whole** from its header handle. The committed
+  `RowBlockMove.movedKeys` names every row of the block, the hidden ones included, and
+  `applyRowBlockMove` moves them all.
+- **A drop next to a collapsed block lands before or after the whole block**: its anchors are the
+  block's first or last row, hidden or not.
+- **The rows of a collapsed block are not composed**: they take no clicks, are skipped by keyboard
+  navigation and cannot be reordered within the block. Selection is left alone: a selected or
+  checked row that becomes hidden stays selected — clear it yourself if that suits your UI.
+- **Standalone rows** (`blockOf` returns `null`) are unaffected.
+
+**Collapsing and filtering.** The two are independent. A filter decides which rows reach the
+table; collapsing decides whether a block's rendered rows are drawn under its header. A collapsed
+block whose rows the filter removes entirely has no header to draw and disappears with them; its
+collapsed state is kept and applies again when the filter lets its rows back. While a filter hides
+part of a collapsed block, `movedKeys` names the rows that passed the filter (hidden by the
+collapse or not), and `applyRowBlockMove` still carries the filtered-out members along, exactly as
+for an expanded block.
 
 ## Paged tables
 
@@ -474,3 +541,5 @@ list is meaningless over the new one. After a drop, the table keeps the moved or
   forwarded to the data layer to apply by `blockId`.
 - No free sort over blocked data: `sortedWithinRowBlocks` one-shot on the source when needed.
 - `groupBy` off — blocks are suppressed while it is active.
+- Collapsing: a `RowBlockCollapseState` passed as `RowBlocks.collapse`, and a `blockHeader` that
+  calls `toggleBlockCollapsed()` — a block without a header never collapses.

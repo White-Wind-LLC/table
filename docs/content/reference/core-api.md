@@ -163,7 +163,7 @@ column(PersonField.Name, valueOf = { it.name }) {
       that never pins. Not in an embedded table, with active row blocks or while `rowReorderEnabled` is on.
     - `peekItemAt: ((index: Int) -> T?)?` on `Table` and `EditableTable` returns a row only if it is loaded.
       Pinning reads rows above the viewport through it; `null` (the default) uses `itemAt`.
-- **Row blocks**: `rowBlocks = RowBlocks(blockOf, onCommit, blockHeader, onRowReorderWithinBlock)` makes adjacent
+- **Row blocks**: `rowBlocks = RowBlocks(blockOf, onCommit, blockHeader, onRowReorderWithinBlock, collapse)` makes adjacent
   rows sharing a non-null `blockOf` id render and drag as one unit — see
   [Row blocks](../guides/row-blocks.md).
     - Declared by identity: the table derives block extents itself from the snapshot it renders; there are no
@@ -182,6 +182,11 @@ column(PersonField.Name, valueOf = { it.name }) {
     - `blockHeader(blockId, rows)`: optional band content above the block, pinned to the viewport. It runs in a
       `RowBlockHeaderScope`, so a `Modifier.draggableHandle()` there is the **whole-block** drag handle — a block
       needs one to be draggable as a whole.
+    - `collapse: RowBlockCollapseState?` folds blocks to their header band (`rememberRowBlockCollapseState()`, or
+      a `RowBlockCollapseState` held in a view model; `toggle`, `setCollapsed`, `collapseAll(ids)`, `expandAll()`).
+      Inside `blockHeader`, `isBlockCollapsed` and `toggleBlockCollapsed()` read and flip the block's state. A
+      collapsed block still drags whole (`movedKeys` names its hidden rows) and takes drops beside it; its rows
+      are not composed and keyboard selection skips them. A block without a header never collapses.
     - Ordering helpers over consumer data: `List<T>.sortedWithinRowBlocks(blockOf, comparator)` (blocks never
       fragment) and `List<T>.filteredWholeRowBlocks(blockOf, predicate)` (a block survives whole when any member
       matches).

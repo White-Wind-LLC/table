@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ### Unreleased
 
+- Added: collapse a row block to its header. `RowBlocks.collapse` takes a `RowBlockCollapseState`
+  (`rememberRowBlockCollapseState()`, `toggle`, `setCollapsed`, `collapseAll`, `expandAll`), keyed by block id so it
+  survives updates of the row list. Inside `blockHeader`, `isBlockCollapsed` and `toggleBlockCollapsed()` (also
+  `RowBlockHeaderScope.isCollapsed` / `toggleCollapsed()`) drive a chevron of your own. A collapsed block renders its
+  header only, still drags as a whole (`RowBlockMove.movedKeys` names its hidden rows) and takes drops before or
+  after it; its rows are not composed and keyboard selection skips them. A block without a header never collapses.
+  `RowBlocks` has a new last parameter, so its JVM constructor changed: recompile libraries that construct it.
 - Changed: the published `-javadoc.jar` artifacts are empty placeholders now (Maven Central requires the file, not
   its content), which cuts a release from ~52 MB to ~25 MB. KDoc in the IDE still comes from `-sources.jar`; the API
   reference lives at https://white-wind-llc.github.io/table/api/.
