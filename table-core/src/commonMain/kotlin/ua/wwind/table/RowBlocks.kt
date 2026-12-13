@@ -31,6 +31,10 @@ public class RowBlocks<T : Any>(
     )? = null,
     /** One event per within-block row reorder; null disables it. The row never leaves its block. */
     public val onRowReorderWithinBlock: ((RowWithinBlockMove) -> Unit)? = null,
+    /** Which blocks are collapsed to their header; null = blocks never collapse. A collapsed block
+     *  renders [blockHeader] only, still drags as a whole and still takes drops beside it. A block
+     *  without a header never collapses. */
+    public val collapse: RowBlockCollapseState? = null,
 )
 
 /**
@@ -44,7 +48,8 @@ public class RowBlocks<T : Any>(
 public class RowBlockMove(
     /** Block id of the dragged unit; null when a standalone row moved. */
     public val blockId: Any?,
-    /** Keys of the VISIBLE moved rows, in order. */
+    /** Keys of the moved rows present in the rendered list, in order — rows of a block collapsed to
+     *  its header included; rows a filter removed are not named (`applyRowBlockMove` still moves them). */
     public val movedKeys: List<Any>,
     /** Key of the row the unit now sits after, in the rendered order; null = start. */
     public val afterKey: Any?,

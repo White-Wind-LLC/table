@@ -126,6 +126,13 @@ public class TableState<C>
         internal var rowHasCells: (row: Int) -> Boolean = { true }
 
         /**
+         * Whether the row at an index is not on screen because its block is collapsed to its header
+         * ([ua.wwind.table.RowBlocks.collapse]). Kept current by the table root like [rowHasCells] and
+         * read outside composition (offscreen height prefetch, unit height estimates), so a plain field.
+         */
+        internal var rowHidden: (row: Int) -> Boolean = { false }
+
+        /**
          * Height the pinned headers (the sticky group header, pinned full-width headings) cover above
          * a row once it sits right under them. Kept current by the table root, like [rowHasCells], and
          * read only while scrolling a row into view, so a plain field.

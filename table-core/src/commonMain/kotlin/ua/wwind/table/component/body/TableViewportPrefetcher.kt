@@ -92,6 +92,11 @@ internal fun <T : Any, C, E> TableViewportPrefetcher(
         var i = startIndex
 
         while (i < itemsCount && total < viewportHeightPx) {
+            // A row of a collapsed block is never on screen: composing it here would be pure waste.
+            if (state.rowHidden(i)) {
+                i++
+                continue
+            }
             // Skip if already known
             val known = state.rowHeightsPx[i]
             val h =

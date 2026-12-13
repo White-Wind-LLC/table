@@ -52,6 +52,8 @@ import ua.wwind.table.draggableHandle
 import ua.wwind.table.filter.data.TableFilterState
 import ua.wwind.table.format.rememberCustomization
 import ua.wwind.table.icon.TableIcons
+import ua.wwind.table.isBlockCollapsed
+import ua.wwind.table.rememberRowBlockCollapseState
 import ua.wwind.table.sample.app.components.AppToolbar
 import ua.wwind.table.sample.app.components.ConditionalFormattingDialog
 import ua.wwind.table.sample.app.components.GroupRenameDialog
@@ -72,6 +74,7 @@ import ua.wwind.table.sample.util.PersonFormatFilterData
 import ua.wwind.table.sample.viewmodel.SampleUiEvent
 import ua.wwind.table.sample.viewmodel.SampleViewModel
 import ua.wwind.table.state.rememberTableState
+import ua.wwind.table.toggleBlockCollapsed
 
 /**
  * The demo shell. Its complexity is compact-mode dimension picks and optional slots — which
@@ -142,6 +145,9 @@ fun SampleApp(
     // Declared by identity, so nothing here depends on the displayed list: the table derives block
     // extents itself from the snapshot it renders. One instance per toggle flip — RowBlocks
     // compares by identity, and a fresh instance each recomposition would defeat skipping.
+    // Which groups are folded to their band. Keyed by group id, so it survives filtering, sorting and
+    // every other change of the displayed list.
+    val blockCollapse = rememberRowBlockCollapseState()
     val rowBlocks =
         remember(tableConfig.enableRowBlocks, handleColumnWidth) {
             if (!tableConfig.enableRowBlocks) {
@@ -156,9 +162,11 @@ fun SampleApp(
                     onRowReorderWithinBlock = { move ->
                         viewModel.onEvent(SampleUiEvent.RowWithinBlockMove(move))
                     },
-                    // The band above the block: a drag handle that moves the whole block, the group
-                    // name (tap to rename), and an edit affordance.
-                    blockHeader = { blockId, _ ->
+                    collapse = blockCollapse,
+                    // The band above the block: a drag handle that moves the whole block, a chevron
+                    // that folds it to this band, the group name (tap to rename), and an edit
+                    // affordance. A folded group still drags whole and shows how many rows it holds.
+                    blockHeader = { blockId, rows ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -177,8 +185,23 @@ fun SampleApp(
                                     modifier = Modifier.size(18.dp).draggableHandle(),
                                 )
                             }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(32.dp).clickable { toggleBlockCollapsed() },
+                            ) {
+                                Icon(
+                                    painter =
+                                        painterResource(
+                                            if (isBlockCollapsed) SampleIcons.ExpandMore else SampleIcons.ExpandLess,
+                                        ),
+                                    contentDescription =
+                                        if (isBlockCollapsed) "Expand group $blockId" else "Collapse group $blockId",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                             Text(
-                                text = blockId.toString(),
+                                text = if (isBlockCollapsed) "$blockId (${rows.count()})" else blockId.toString(),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 // clickable inside the label so the handle drag and the rename tap

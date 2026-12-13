@@ -85,6 +85,17 @@ internal class RowBlocksState<T : Any>(
     }
 
     /**
+     * Whether the row at [viewIndex] is hidden inside a block collapsed to its header. A block without
+     * a header never collapses, and standalone rows, placeholders and stale probes are never hidden.
+     */
+    fun isCollapsedAt(viewIndex: Int): Boolean {
+        val collapse = config.collapse ?: return false
+        if (config.blockHeader == null) return false
+        val blockId = blockIdAt(viewIndex) ?: return false
+        return collapse.isCollapsed(blockId)
+    }
+
+    /**
      * Pre-gesture position -> current position, so positional state (selection, editing, cached row
      * heights) follows its rows across the drop. Read BEFORE settling, and apply only on a commit:
      * a refused drop snaps the view back and this no longer describes it.

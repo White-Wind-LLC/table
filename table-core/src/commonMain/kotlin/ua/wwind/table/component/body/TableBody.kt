@@ -74,6 +74,7 @@ internal fun <T : Any, C, E> TableBody(
     val rowReorderEnabled = hooks.rowReorderEnabled
     val withinBlockEnabled = hooks.withinBlockEnabled
     val blockHeader = blocks?.config?.blockHeader
+    val blockCollapse = blocks?.config?.collapse
     val withinBlockRefusalCount = blocks?.refusedDropCount ?: 0
     val reorderState =
         if (rowReorderEnabled) {
@@ -144,6 +145,7 @@ internal fun <T : Any, C, E> TableBody(
                                 nextIsGroup = nextIsGroup,
                                 blockId = blockId,
                                 blockHeader = blockHeader,
+                                collapse = blockCollapse,
                                 onRowMoveWithinBlock =
                                     if (withinBlockEnabled) {
                                         {
@@ -186,6 +188,7 @@ internal fun <T : Any, C, E> TableBody(
                             nextIsGroup = nextIsGroup,
                             blockId = blockId,
                             blockHeader = blockHeader,
+                            collapse = blockCollapse,
                             onRowMoveWithinBlock = null,
                             onWithinBlockDragStart = null,
                             rowKeyAt = keyOf,
@@ -286,6 +289,7 @@ internal fun <T : Any, C, E> TableBodyEmbedded(
     val rowReorderEnabled = hooks.rowReorderEnabled
     val withinBlockEnabled = hooks.withinBlockEnabled
     val blockHeader = blocks?.config?.blockHeader
+    val blockCollapse = blocks?.config?.collapse
     val withinBlockRefusalCount = blocks?.refusedDropCount ?: 0
 
     // One element per drag unit, holding that unit's leading item. `ReorderableColumn` keys its drag
@@ -339,6 +343,7 @@ internal fun <T : Any, C, E> TableBodyEmbedded(
                                             rowUnits.isGroup(unitIndex + 1),
                                     blockId = if (isGroup) blocks?.blockIdAt(rows.first) else null,
                                     blockHeader = blockHeader,
+                                    collapse = blockCollapse,
                                     onRowMoveWithinBlock =
                                         if (withinBlockEnabled) {
                                             {
@@ -385,6 +390,7 @@ internal fun <T : Any, C, E> TableBodyEmbedded(
                                 rowUnits.isGroup(unitIndex + 1),
                         blockId = if (isGroup) blocks?.blockIdAt(rows.first) else null,
                         blockHeader = blockHeader,
+                        collapse = blockCollapse,
                         onRowMoveWithinBlock = null,
                         onWithinBlockDragStart = null,
                         rowKeyAt = keyOf,
