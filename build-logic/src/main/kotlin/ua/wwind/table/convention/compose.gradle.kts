@@ -1,4 +1,4 @@
-package ua.wwind.convention
+package ua.wwind.table.convention
 
 // Needs to exist before the first usage of 'libs'
 val libs: VersionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -21,7 +21,8 @@ kotlin {
             }
         }
 
-        androidMain {
+        // Only where the Android target is enabled: `-PenableAndroid=false` leaves no androidMain to configure.
+        matching { it.name == "androidMain" }.configureEach {
             dependencies {
                 implementation(libs.findLibrary("androidx-activity-compose").get())
                 implementation(libs.findLibrary("compose-ui-tooling").get())

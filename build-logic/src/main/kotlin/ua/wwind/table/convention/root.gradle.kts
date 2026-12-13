@@ -1,6 +1,6 @@
 @file:Suppress("UnstableApiUsage")
 
-package ua.wwind.convention
+package ua.wwind.table.convention
 
 plugins {
     // No external plugins required here
@@ -8,7 +8,7 @@ plugins {
 
 // Ensure applied only to the root project
 if (project != rootProject) {
-    error("Plugin 'ua.wwind.convention.root' must be applied to the root project only")
+    error("Plugin 'ua.wwind.table.convention.root' must be applied to the root project only")
 }
 
 // Standard repositories for all subprojects (complements settings' repositories)

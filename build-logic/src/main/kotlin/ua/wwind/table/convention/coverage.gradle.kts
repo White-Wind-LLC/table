@@ -1,6 +1,6 @@
 @file:Suppress("UnstableApiUsage")
 
-package ua.wwind.convention
+package ua.wwind.table.convention
 
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 
@@ -11,7 +11,7 @@ plugins {
 
 // Ensure applied only to the root project
 if (project != rootProject) {
-    error("Plugin 'ua.wwind.convention.coverage' must be applied to the root project only")
+    error("Plugin 'ua.wwind.table.convention.coverage' must be applied to the root project only")
 }
 
 // Apply Kover to all subprojects

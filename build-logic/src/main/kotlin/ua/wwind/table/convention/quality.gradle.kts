@@ -1,6 +1,6 @@
 @file:Suppress("UnstableApiUsage")
 
-package ua.wwind.convention
+package ua.wwind.table.convention
 
 import com.diffplug.gradle.spotless.SpotlessExtension
 import dev.detekt.gradle.Detekt
@@ -16,7 +16,7 @@ plugins {
 
 // Ensure applied only to the root project
 if (project != rootProject) {
-    error("Plugin 'ua.wwind.convention.quality' must be applied to the root project only")
+    error("Plugin 'ua.wwind.table.convention.quality' must be applied to the root project only")
 }
 
 // :table-sample-android is a "pure" Android entrypoint module (manifest only, no Kotlin sources).

@@ -1,4 +1,4 @@
-package ua.wwind.convention.kmp.target
+package ua.wwind.table.convention.kmp.target
 
 plugins {
     kotlin("multiplatform")

@@ -1,4 +1,4 @@
-package ua.wwind.convention
+package ua.wwind.table.convention
 
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinMultiplatform

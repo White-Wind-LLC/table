@@ -1,4 +1,4 @@
-package ua.wwind.convention
+package ua.wwind.table.convention
 
 // Needs to exist before the first usage of 'libs'
 val libs: VersionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -11,8 +11,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                // Lifecycle ViewModel integration for Compose (KMP flavor)
-                implementation(libs.findLibrary("androidx-lifecycle-viewmodel-compose").get())
+                implementation(libs.findLibrary("kotlinx.coroutines.core").get())
             }
         }
     }

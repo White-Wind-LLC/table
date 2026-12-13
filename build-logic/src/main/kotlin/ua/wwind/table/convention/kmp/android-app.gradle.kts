@@ -1,14 +1,14 @@
-package ua.wwind.convention.kmp
+package ua.wwind.table.convention.kmp
 
 import com.android.build.api.dsl.ManagedVirtualDevice
-import ua.wwind.convention.util.computeValidatedNamespace
+import ua.wwind.table.convention.util.computeValidatedNamespace
 
 // Access to version catalog
 val libs: VersionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 // Pure Android application module. AGP 9 removed Kotlin Multiplatform compatibility from
 // com.android.application, so the shared multiplatform code lives in a separate module applying
-// 'ua.wwind.convention.kmp.target.android' and is consumed from here as a regular dependency.
+// 'ua.wwind.table.convention.kmp.target.android' and is consumed from here as a regular dependency.
 // Kotlin support is built into AGP 9, so no Kotlin plugin is applied.
 plugins {
     id("com.android.application")

@@ -1,4 +1,4 @@
-package ua.wwind.convention
+package ua.wwind.table.convention
 
 // Needs to exist before the first usage of 'libs'
 val libs: VersionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")

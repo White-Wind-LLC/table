@@ -1,4 +1,4 @@
-package ua.wwind.convention.kmp.target
+package ua.wwind.table.convention.kmp.target
 
 import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework

@@ -5,3 +5,6 @@ dependencyResolutionManagement {
         }
     }
 }
+
+// Named apart from the build-logic of a build that includes this one from source.
+rootProject.name = "table-build-logic"
