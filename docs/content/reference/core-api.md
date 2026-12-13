@@ -163,6 +163,10 @@ column(PersonField.Name, valueOf = { it.name }) {
       that never pins. Not in an embedded table, with active row blocks or while `rowReorderEnabled` is on.
     - `peekItemAt: ((index: Int) -> T?)?` on `Table` and `EditableTable` returns a row only if it is loaded.
       Pinning reads rows above the viewport through it; `null` (the default) uses `itemAt`.
+- **Bottom content padding**: `bottomContentPadding: Dp` on `Table`, `EditableTable` and the paged `Table` (0.dp by
+  default) adds room below the last row that scrolls with the rows. Use it for content laid over the bottom of the
+  table, such as a floating action bar: the bar covers rows while they scroll, and at the end of the list the last row
+  rests above it. Keyboard navigation and paging keep the focused row above the padding. Ignored by an embedded table.
 - **Row blocks**: `rowBlocks = RowBlocks(blockOf, onCommit, blockHeader, onRowReorderWithinBlock, collapse)` makes adjacent
   rows sharing a non-null `blockOf` id render and drag as one unit — see
   [Row blocks](../guides/row-blocks.md).
