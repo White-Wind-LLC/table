@@ -1,7 +1,7 @@
-package ua.wwind.convention.kmp.target
+package ua.wwind.table.convention.kmp.target
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import ua.wwind.convention.util.computeValidatedNamespace
+import ua.wwind.table.convention.util.computeValidatedNamespace
 
 val libs: VersionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
 

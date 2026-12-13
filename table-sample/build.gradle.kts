@@ -2,13 +2,13 @@
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import ua.wwind.convention.util.configureSampleBrowser
+import ua.wwind.table.convention.util.configureSampleBrowser
 
 plugins {
-    id("ua.wwind.convention.kmp.target.android")
-    id("ua.wwind.convention.kmp.desktop-app")
-    id("ua.wwind.convention.compose")
-    id("ua.wwind.convention.coroutines")
+    id("ua.wwind.table.convention.kmp.target.android")
+    id("ua.wwind.table.convention.kmp.desktop-app")
+    id("ua.wwind.table.convention.compose")
+    id("ua.wwind.table.convention.coroutines")
 }
 
 val jsOutputModuleName: String = providers.gradleProperty("jsOutputModuleName").get()

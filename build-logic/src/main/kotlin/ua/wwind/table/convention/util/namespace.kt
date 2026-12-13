@@ -1,4 +1,4 @@
-package ua.wwind.convention.util
+package ua.wwind.table.convention.util
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project

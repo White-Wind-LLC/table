@@ -41,8 +41,11 @@ include("table-core")
 include("table-format")
 include("table-paging")
 
-// Conditionally include samples to avoid configuring/running its tasks in CI/publish
-val excludeSamples: Boolean = gradle.startParameter.projectProperties["excludeSamples"]?.toBoolean() ?: false
+// Conditionally include samples to avoid configuring/running its tasks in CI/publish, and when another
+// build includes this one to take the libraries from source
+val excludeSamples: Boolean =
+    gradle.parent != null ||
+        gradle.startParameter.projectProperties["excludeSamples"]?.toBoolean() ?: false
 if (!excludeSamples) {
     include("table-sample")
     include("table-sample-android")

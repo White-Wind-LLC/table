@@ -1,7 +1,7 @@
 plugins {
-    id("ua.wwind.convention.root")
-    id("ua.wwind.convention.quality")
-    id("ua.wwind.convention.coverage")
+    id("ua.wwind.table.convention.root")
+    id("ua.wwind.table.convention.quality")
+    id("ua.wwind.table.convention.coverage")
     alias(libs.plugins.kotlin.multiplatform).apply(false)
     alias(libs.plugins.compose.multiplatform).apply(false)
     alias(libs.plugins.compose.compiler).apply(false)

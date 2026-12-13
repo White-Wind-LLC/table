@@ -1,4 +1,4 @@
-package ua.wwind.convention.util
+package ua.wwind.table.convention.util
 
 import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsBrowserDsl
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig

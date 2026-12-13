@@ -1,14 +1,15 @@
-package ua.wwind.convention.kmp.target
+package ua.wwind.table.convention.kmp.target
 
-import ua.wwind.convention.util.configureLibraryBrowserTests
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     kotlin("multiplatform")
 }
 
 kotlin {
-    js {
-        browser { configureLibraryBrowserTests(rootDir.resolve("config/karma.config.d/js")) }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
         binaries.library()
         // Compose bundles Skiko for browser tests only through an executable's webpack build (CMP-4906).
         binaries.executable()

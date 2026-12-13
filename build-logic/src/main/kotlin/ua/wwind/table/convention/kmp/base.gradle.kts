@@ -1,4 +1,4 @@
-package ua.wwind.convention.kmp
+package ua.wwind.table.convention.kmp
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile

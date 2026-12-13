@@ -1,10 +1,10 @@
 plugins {
-    id("ua.wwind.convention.kmp.library")
-    id("ua.wwind.convention.kmp.target.all")
-    id("ua.wwind.convention.compose")
-    id("ua.wwind.convention.logging")
-    id("ua.wwind.convention.publishing")
-    id("ua.wwind.convention.test")
+    id("ua.wwind.table.convention.kmp.library")
+    id("ua.wwind.table.convention.kmp.target.all")
+    id("ua.wwind.table.convention.compose")
+    id("ua.wwind.table.convention.logging")
+    id("ua.wwind.table.convention.publishing")
+    id("ua.wwind.table.convention.test")
 }
 
 // `paging-core` ships without the Compose compiler plugin, so the compiler infers no stability for

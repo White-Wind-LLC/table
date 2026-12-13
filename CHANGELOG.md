@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ### Unreleased
 
+- Fixed: an auto-width cell is measured again when its row's item changes. A value that arrived after the row was
+  first shown, such as a name resolved from a reference, kept the width of the placeholder shown while it loaded, so
+  `recalculateAutoWidths()` or a new data pass fitted the column to the placeholder.
+- Changed: built with Kotlin 2.4.21 and AGP 9.5.3. A build that includes this one from source (`includeBuild`) does
+  not configure the samples, and the convention plugins are `ua.wwind.table.convention.*`, so they do not clash with
+  the including build's own. `-PenableAndroid=false` and `-PenableJvm=false` configure.
+
 - Added: `bottomContentPadding` on `Table`, `EditableTable` and the paged `Table`: room below the last row that scrolls
   with the rows, for a bar laid over the bottom of the table. At the end of the list the last row rests above the bar;
   keyboard navigation and paging keep the focused row above it. Not applied to an embedded table. The functions
