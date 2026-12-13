@@ -398,7 +398,9 @@ Button(onClick = { collapse.expandAll() }) { Text("Expand all") }
   block's first or last row, hidden or not.
 - **The rows of a collapsed block are not composed**: they take no clicks, are skipped by keyboard
   navigation and cannot be reordered within the block. Selection is left alone: a selected or
-  checked row that becomes hidden stays selected — clear it yourself if that suits your UI.
+  checked row that becomes hidden stays selected — clear it yourself if that suits your UI. An edit
+  in progress in one of its rows ends as it does when a drag starts: it completes, or is cancelled
+  when `onRowEditComplete` refuses.
 - **Standalone rows** (`blockOf` returns `null`) are unaffected.
 
 **Collapsing and filtering.** The two are independent. A filter decides which rows reach the

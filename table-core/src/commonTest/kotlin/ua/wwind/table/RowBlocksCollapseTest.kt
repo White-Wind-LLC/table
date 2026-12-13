@@ -32,6 +32,7 @@ import kotlinx.collections.immutable.persistentListOf
 import ua.wwind.table.config.RowHeightMode
 import ua.wwind.table.config.TableDefaults
 import ua.wwind.table.config.TableSettings
+import ua.wwind.table.state.TableState
 import ua.wwind.table.state.rememberTableState
 import kotlin.test.Test
 
@@ -326,5 +327,78 @@ class RowBlocksCollapseTest {
             // The page past the block was measured, so the prefetcher did walk over it.
             assertThat(composed.contains(11)).isTrue()
             assertThat(composed.intersect(setOf(8, 9, 10))).isEmpty()
+        }
+
+    /** An editable table over [rows] whose row edits never complete, so ending one cancels it. */
+    private fun ComposeUiTest.showEditableTable(
+        collapse: RowBlockCollapseState,
+        cancelled: MutableList<Int>,
+    ): () -> TableState<String> {
+        lateinit var state: TableState<String>
+        setContent {
+            val columns = remember { blockColumns() }
+            state =
+                rememberTableState(
+                    columns = persistentListOf("handle", "name"),
+                    settings = TableSettings(rowReorderEnabled = true, editingEnabled = true),
+                    dimensions = TableDefaults.compactDimensions(),
+                )
+            val blocks =
+                remember {
+                    RowBlocks<BlockRow>(
+                        blockOf = { it.block },
+                        onCommit = {},
+                        blockHeader = collapsibleHeader,
+                        collapse = collapse,
+                    )
+                }
+            Box(Modifier.size(400.dp, 640.dp)) {
+                EditableTable(
+                    itemsCount = rows.size,
+                    itemAt = { rows.getOrNull(it) },
+                    state = state,
+                    columns = columns,
+                    tableData = Unit,
+                    rowKey = stableRowKey,
+                    rowBlocks = blocks,
+                    onRowEditComplete = { false },
+                    onEditCancel = { cancelled += it },
+                )
+            }
+        }
+        waitForIdle()
+        return { state }
+    }
+
+    @Test
+    fun `collapsing a block ends an edit in one of its rows`() =
+        runComposeUiTest {
+            val collapse = RowBlockCollapseState()
+            val cancelled = mutableListOf<Int>()
+            val state = showEditableTable(collapse, cancelled)
+            runOnIdle { state().editing.start(rows[1], 1, "name") }
+            waitForIdle()
+
+            runOnIdle { collapse.toggle("a") }
+            waitForIdle()
+
+            assertThat(state().editing.rowIndex).isNull()
+            assertThat(cancelled).isEqualTo(listOf(1))
+        }
+
+    @Test
+    fun `collapsing a block leaves an edit outside it alone`() =
+        runComposeUiTest {
+            val collapse = RowBlockCollapseState()
+            val cancelled = mutableListOf<Int>()
+            val state = showEditableTable(collapse, cancelled)
+            runOnIdle { state().editing.start(rows[3], 3, "name") }
+            waitForIdle()
+
+            runOnIdle { collapse.toggle("a") }
+            waitForIdle()
+
+            assertThat(state().editing.rowIndex).isEqualTo(3)
+            assertThat(cancelled).isEmpty()
         }
 }

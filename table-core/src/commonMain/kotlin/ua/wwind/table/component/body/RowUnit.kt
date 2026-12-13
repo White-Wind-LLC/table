@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -115,8 +116,7 @@ internal fun <T : Any, C, E> RowUnit(
     // A header cannot render without its block id: runs only form over loaded rows, so a block
     // unit always has one — the null check is for the type system, not a reachable state.
     val header = blockHeader?.takeIf { blockId != null }
-    // A block without a header never collapses: nothing would be left on screen to expand it from.
-    val collapsed = header != null && blockId != null && collapse?.isCollapsed(blockId) == true
+    val collapsed = isCollapsedBlock(header != null, blockId, collapse)
     val layoutDirection = LocalLayoutDirection.current
     Column(
         modifier =
@@ -166,6 +166,7 @@ internal fun <T : Any, C, E> RowUnit(
             // Collapsed to its header: the rows are not composed at all, so they take no clicks,
             // no focus and no within-block drag. The unit still spans them, so the whole-block
             // drag carries every row and drops beside the block land before or after all of it.
+            EndEditInHiddenRows(state, rows)
         } else if (onRowMoveWithinBlock != null) {
             // Embedded-style: onSettle reports the net move at drop, so the settle applies once.
             val blockItems = EmbeddedUnitList(rows.map { itemAt(it) }, withinBlockRefusalCount)
@@ -236,5 +237,28 @@ internal fun <T : Any, C, E> RowUnit(
                 }
             }
         }
+    }
+}
+
+/** A block without a header never collapses: nothing would be left on screen to expand it from. */
+private fun isCollapsedBlock(
+    hasHeader: Boolean,
+    blockId: Any?,
+    collapse: RowBlockCollapseState?,
+): Boolean = hasHeader && blockId != null && collapse?.isCollapsed(blockId) == true
+
+/**
+ * Ends an edit in one of [rows] once they are hidden under their collapsed header, the way a drag
+ * start does: left open, it would sit on a row nobody can see, its edit cell gone and its typed
+ * text lost.
+ */
+@Composable
+private fun EndEditInHiddenRows(
+    state: TableState<*>,
+    rows: IntRange,
+) {
+    val editedRow = state.editing.rowIndex
+    if (editedRow != null && editedRow in rows) {
+        SideEffect { if (!state.editing.tryComplete()) state.editing.cancel() }
     }
 }
