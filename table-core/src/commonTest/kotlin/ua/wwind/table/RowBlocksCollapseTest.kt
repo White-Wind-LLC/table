@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,9 +19,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
+import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlinx.collections.immutable.persistentListOf
 import ua.wwind.table.config.TableDefaults
@@ -71,6 +75,7 @@ class RowBlocksCollapseTest {
         items: () -> List<BlockRow>,
         collapse: RowBlockCollapseState,
         embedded: Boolean = false,
+        onCommit: (RowBlockMove) -> Unit = {},
         header: (
             @Composable context(RowBlockHeaderScope)
             (Any, IntRange) -> Unit
@@ -88,7 +93,7 @@ class RowBlocksCollapseTest {
                 remember {
                     RowBlocks<BlockRow>(
                         blockOf = { it.block },
-                        onCommit = {},
+                        onCommit = onCommit,
                         blockHeader = header,
                         collapse = collapse,
                     )
@@ -174,5 +179,99 @@ class RowBlocksCollapseTest {
             showTable({ rows }, RowBlockCollapseState(setOf("a")), header = null)
             onNodeWithText("name-0").assertIsDisplayed()
             onNodeWithText("name-2").assertIsDisplayed()
+        }
+
+    /** Drags the node tagged [tag] [steps] times by [dy] px: an overshoot pins the landing at an end. */
+    private fun ComposeUiTest.drag(
+        tag: String,
+        dy: Float,
+        steps: Int = 60,
+    ) {
+        onNodeWithTag(tag, useUnmergedTree = true).performTouchInput {
+            down(center)
+            repeat(steps) { moveBy(Offset(0f, dy)) }
+            up()
+        }
+        waitForIdle()
+    }
+
+    @Test
+    fun `a collapsed block drags whole and reports every row key`() =
+        runDragUiTest {
+            val moves = mutableListOf<RowBlockMove>()
+            showTable({ rows }, RowBlockCollapseState(setOf("a")), onCommit = { moves += it })
+
+            drag("block-handle-a", 15f)
+
+            val move = moves.single()
+            assertThat(move.blockId).isEqualTo("a")
+            assertThat(move.movedKeys).isEqualTo(listOf<Any>(0, 1, 2))
+            assertThat(move.afterKey).isEqualTo(5)
+            assertThat(move.beforeKey).isNull()
+        }
+
+    @Test
+    fun `a collapsed block drags whole in an embedded table`() =
+        runDragUiTest {
+            val moves = mutableListOf<RowBlockMove>()
+            showTable({ rows }, RowBlockCollapseState(setOf("a")), embedded = true, onCommit = { moves += it })
+
+            drag("block-handle-a", 15f)
+
+            val move = moves.single()
+            assertThat(move.movedKeys).isEqualTo(listOf<Any>(0, 1, 2))
+            assertThat(move.afterKey).isEqualTo(5)
+        }
+
+    @Test
+    fun `a standalone row dropped above a collapsed block lands before all of it`() =
+        runDragUiTest {
+            val moves = mutableListOf<RowBlockMove>()
+            showTable({ rows }, RowBlockCollapseState(setOf("a")), onCommit = { moves += it })
+
+            drag("handle-3", -15f)
+
+            val move = moves.single()
+            assertThat(move.blockId).isNull()
+            assertThat(move.movedKeys).isEqualTo(listOf<Any>(3))
+            assertThat(move.afterKey).isNull()
+            assertThat(move.beforeKey).isEqualTo(0)
+        }
+
+    @Test
+    fun `a standalone row dropped below a collapsed block lands after all of it`() =
+        runDragUiTest {
+            val moves = mutableListOf<RowBlockMove>()
+            val source = listOf(BlockRow(7, null)) + rows
+            showTable({ source }, RowBlockCollapseState(setOf("a", "b")), onCommit = { moves += it })
+
+            drag("handle-7", 15f)
+
+            val move = moves.single()
+            assertThat(move.movedKeys).isEqualTo(listOf<Any>(7))
+            // Anchored on the last, hidden row of the collapsed block "b".
+            assertThat(move.afterKey).isEqualTo(5)
+            assertThat(move.beforeKey).isNull()
+            val applied = source.toMutableList()
+            applied.applyRowBlockMove(move, keyOf = { it.id }, blockOf = { it.block })
+            assertThat(applied.map { it.id }).isEqualTo(listOf(0, 1, 2, 3, 4, 5, 7))
+        }
+
+    @Test
+    fun `a block dropped above a collapsed block lands before all of it`() =
+        runDragUiTest {
+            val moves = mutableListOf<RowBlockMove>()
+            showTable({ rows }, RowBlockCollapseState(setOf("a")), onCommit = { moves += it })
+
+            drag("block-handle-b", -15f)
+
+            val move = moves.single()
+            assertThat(move.blockId).isEqualTo("b")
+            assertThat(move.movedKeys).isEqualTo(listOf<Any>(4, 5))
+            assertThat(move.afterKey).isNull()
+            assertThat(move.beforeKey).isEqualTo(0)
+            val applied = rows.toMutableList()
+            applied.applyRowBlockMove(move, keyOf = { it.id }, blockOf = { it.block })
+            assertThat(applied.map { it.id }).isEqualTo(listOf(4, 5, 0, 1, 2, 3))
         }
 }
