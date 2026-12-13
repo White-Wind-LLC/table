@@ -77,7 +77,7 @@ class BottomContentPaddingTest {
     private fun Mounted.viewportHeight(): Int = verticalState.layoutInfo.viewportSize.height
 
     @Test
-    fun `scrolled to the end, the last row rests above the padding`() =
+    fun `the last row rests above the padding at the end of the list`() =
         runComposeUiTest {
             val table = mount()
             runOnIdle { table.verticalState.requestScrollToItem(rowCount - 1) }
