@@ -172,26 +172,39 @@ internal fun <T : Any, C> RegisterEditCallbacks(
 
 /**
  * Hands [state] the "row has cells" predicate keyboard selection and editing go by: a row of
- * [fullWidthRows] has none. Key handlers ask it outside composition, so it is set once each
- * composition applies, from that composition's [itemAt] (the rendered order). A hoisted [state] can
- * outlive the table, so leaving the composition puts the default back and lets go of [itemAt].
+ * [fullWidthRows] has none, and neither has a row hidden in a block collapsed to its header, which
+ * [TableState.rowHidden] reports on its own. Key handlers ask them outside composition, so they are
+ * set once each composition applies, from that composition's [itemAt] (the rendered order). A
+ * hoisted [state] can outlive the table, so leaving the composition puts the defaults back and lets
+ * go of [itemAt].
  */
 @Composable
 internal fun <T : Any> KeepRowHasCellsCurrent(
     state: TableState<*>,
     itemAt: (Int) -> T?,
     fullWidthRows: FullWidthRows<T>?,
+    blocks: RowBlocksState<T>?,
 ) {
     SideEffect {
+        val hidden: (Int) -> Boolean =
+            if (blocks?.config?.collapse == null) {
+                { false }
+            } else {
+                blocks::isCollapsedAt
+            }
+        state.rowHidden = hidden
         state.rowHasCells =
             if (fullWidthRows == null) {
-                { true }
+                { row -> !hidden(row) }
             } else {
-                { row -> itemAt(row)?.let { !fullWidthRows.isFullWidth(it) } ?: true }
+                { row -> !hidden(row) && (itemAt(row)?.let { !fullWidthRows.isFullWidth(it) } ?: true) }
             }
     }
     DisposableEffect(state) {
-        onDispose { state.rowHasCells = { true } }
+        onDispose {
+            state.rowHasCells = { true }
+            state.rowHidden = { false }
+        }
     }
 }
 

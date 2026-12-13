@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,10 +24,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import kotlinx.collections.immutable.persistentListOf
+import ua.wwind.table.config.RowHeightMode
 import ua.wwind.table.config.TableDefaults
 import ua.wwind.table.config.TableSettings
 import ua.wwind.table.state.rememberTableState
@@ -273,5 +276,55 @@ class RowBlocksCollapseTest {
             val applied = rows.toMutableList()
             applied.applyRowBlockMove(move, keyOf = { it.id }, blockOf = { it.block })
             assertThat(applied.map { it.id }).isEqualTo(listOf(4, 5, 0, 1, 2, 3))
+        }
+
+    @Test
+    fun `the height prefetcher never composes the rows of a collapsed block`() =
+        runComposeUiTest {
+            // Dynamic heights turn on the offscreen prefetcher, which measures the page past the
+            // viewport row by row; the collapsed block sits right in that page.
+            val composed = mutableSetOf<Int>()
+            val columns =
+                tableColumns<BlockRow, String, Unit> {
+                    column("name", valueOf = { it.name }) {
+                        header("Name")
+                        width(120.dp, 120.dp)
+                        cell { item, _ ->
+                            SideEffect { composed += item.id }
+                            Text(item.name)
+                        }
+                    }
+                }
+            val items = List(40) { id -> BlockRow(id, if (id in 8..10) "a" else null) }
+            setContent {
+                val state =
+                    rememberTableState(
+                        columns = persistentListOf("name"),
+                        settings = TableSettings(rowHeightMode = RowHeightMode.Dynamic),
+                        dimensions = TableDefaults.compactDimensions(),
+                    )
+                val blocks =
+                    remember {
+                        RowBlocks<BlockRow>(
+                            blockOf = { it.block },
+                            blockHeader = collapsibleHeader,
+                            collapse = RowBlockCollapseState(setOf("a")),
+                        )
+                    }
+                Box(Modifier.size(400.dp, 200.dp)) {
+                    Table(
+                        itemsCount = items.size,
+                        itemAt = { items.getOrNull(it) },
+                        state = state,
+                        columns = columns,
+                        rowKey = stableRowKey,
+                        rowBlocks = blocks,
+                    )
+                }
+            }
+            waitForIdle()
+            // The page past the block was measured, so the prefetcher did walk over it.
+            assertThat(composed.contains(11)).isTrue()
+            assertThat(composed.intersect(setOf(8, 9, 10))).isEmpty()
         }
 }

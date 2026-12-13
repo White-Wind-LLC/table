@@ -182,15 +182,18 @@ private fun <C> TableState<C>.estimatedRowHeight(
 
 /**
  * Height of the lazy item of [unit] when it is not laid out: its rows, the divider under each and
- * the inline group header over the first.
+ * the inline group header over the first. A block collapsed to its header shows none of its rows,
+ * so it counts as one default row for the header band.
  */
 internal fun <C> TableState<C>.estimatedUnitHeight(
     unit: Int,
     density: Density,
 ): Int {
+    val rows = rowUnits.rowsOf(unit)
+    if (rowHidden(rows.first)) return with(density) { effectiveDimensions.rowHeight.toPx() }.toInt()
     val dividerPx =
         if (settings.showRowDividers) with(density) { effectiveDimensions.dividerThickness.roundToPx() } else 0
-    return rowUnits.rowsOf(unit).sumOf { row -> estimatedRowHeight(row, density) + dividerPx + rowTopOffset(row) }
+    return rows.sumOf { row -> estimatedRowHeight(row, density) + dividerPx + rowTopOffset(row) }
 }
 
 internal fun LazyListLayoutInfo.viewportHeightPx(): Int = (viewportEndOffset - viewportStartOffset).coerceAtLeast(0)
