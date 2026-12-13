@@ -3,6 +3,7 @@ package ua.wwind.table.component.body
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -21,6 +22,7 @@ import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import kotlinx.collections.immutable.ImmutableList
 import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
@@ -67,6 +69,7 @@ internal fun <T : Any, C, E> TableBody(
     horizontalState: ScrollState,
     requestTableFocus: () -> Unit,
     enableScrolling: Boolean,
+    bottomContentPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     val showFooter = state.settings.showFooter && !state.settings.footerPinned
@@ -100,6 +103,7 @@ internal fun <T : Any, C, E> TableBody(
     LazyColumn(
         modifier = modifier.tableCollectionInfo(itemsCount, visibleColumns.size),
         state = verticalState,
+        contentPadding = PaddingValues(bottom = bottomContentPadding),
         userScrollEnabled = enableScrolling,
     ) {
         // Everything the drag reads about the permutation — unit boundaries, item, block id, key —

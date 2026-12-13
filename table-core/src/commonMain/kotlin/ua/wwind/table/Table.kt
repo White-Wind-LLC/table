@@ -159,6 +159,10 @@ internal val DefaultRowKey: (Any?, Int) -> Any = { _, index -> index }
  * @param peekItemAt the row at an index if it is already loaded, without asking the source to load
  * it. The table reads rows outside the viewport through it, to find the pinned headings of
  * [FullWidthRows.sticky]; null means [itemAt], which suits a list held in memory
+ * @param bottomContentPadding room below the last row that scrolls with the rows, for content laid
+ * over the bottom of the table, such as a floating action bar: the bar covers rows while they scroll,
+ * and the last row clears it at the end of the list. Keyboard navigation keeps the focused row above
+ * it. Ignored when [embedded]
  */
 @Suppress("LongParameterList")
 @Composable
@@ -205,6 +209,7 @@ public fun <T : Any, C, E> EditableTable(
     fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
     peekItemAt: ((index: Int) -> T?)? = null,
+    bottomContentPadding: Dp = 0.dp,
     /** Callback when row editing starts. Receives non-null item and row index. */
     onRowEditStart: ((item: T, rowIndex: Int) -> Unit)? = null,
     /**
@@ -394,6 +399,7 @@ public fun <T : Any, C, E> EditableTable(
                                         requestTableFocus = { tableFocusRequester.requestFocus() },
                                         enableScrolling = enableScrolling,
                                         pinnedFooterHeight = pinnedFooterHeight,
+                                        bottomContentPadding = bottomContentPadding,
                                         stickyRows = stickyRows,
                                     )
                                 }
@@ -527,6 +533,10 @@ public fun <T : Any, C, E> EditableTable(
  * @param peekItemAt the row at an index if it is already loaded, without asking the source to load
  * it. The table reads rows outside the viewport through it, to find the pinned headings of
  * [FullWidthRows.sticky]; null means [itemAt], which suits a list held in memory
+ * @param bottomContentPadding room below the last row that scrolls with the rows, for content laid
+ * over the bottom of the table, such as a floating action bar: the bar covers rows while they scroll,
+ * and the last row clears it at the end of the list. Keyboard navigation keeps the focused row above
+ * it. Ignored when [embedded]
  */
 @Suppress("LongParameterList")
 @Composable
@@ -572,6 +582,7 @@ public fun <T : Any, C> Table(
     fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
     peekItemAt: ((index: Int) -> T?)? = null,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     EditableTable(
         itemsCount = itemsCount,
@@ -605,6 +616,7 @@ public fun <T : Any, C> Table(
         fullWidthRows = fullWidthRows,
         embedded = embedded,
         peekItemAt = peekItemAt,
+        bottomContentPadding = bottomContentPadding,
         onRowEditStart = null,
         onRowEditComplete = null,
         onEditCancel = null,
@@ -663,6 +675,10 @@ public fun <T : Any, C> Table(
  * @param peekItemAt the row at an index if it is already loaded, without asking the source to load
  * it. The table reads rows outside the viewport through it, to find the pinned headings of
  * [FullWidthRows.sticky]; null means [itemAt], which suits a list held in memory
+ * @param bottomContentPadding room below the last row that scrolls with the rows, for content laid
+ * over the bottom of the table, such as a floating action bar: the bar covers rows while they scroll,
+ * and the last row clears it at the end of the list. Keyboard navigation keeps the focused row above
+ * it. Ignored when [embedded]
  */
 @Suppress("LongParameterList")
 @Composable
@@ -709,6 +725,7 @@ public fun <T : Any, C, E> Table(
     fullWidthRows: FullWidthRows<T>? = null,
     embedded: Boolean = false,
     peekItemAt: ((index: Int) -> T?)? = null,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     EditableTable(
         itemsCount = itemsCount,
@@ -742,6 +759,7 @@ public fun <T : Any, C, E> Table(
         fullWidthRows = fullWidthRows,
         embedded = embedded,
         peekItemAt = peekItemAt,
+        bottomContentPadding = bottomContentPadding,
         onRowEditStart = null,
         onRowEditComplete = null,
         onEditCancel = null,
@@ -902,6 +920,7 @@ private fun <T : Any, C, E> TableBodySection(
     requestTableFocus: () -> Unit,
     enableScrolling: Boolean,
     pinnedFooterHeight: Dp,
+    bottomContentPadding: Dp,
     stickyRows: StickyRowsModel?,
 ) {
     Box(
@@ -953,6 +972,7 @@ private fun <T : Any, C, E> TableBodySection(
                 horizontalState = horizontalState,
                 requestTableFocus = requestTableFocus,
                 enableScrolling = enableScrolling,
+                bottomContentPadding = bottomContentPadding,
                 modifier = Modifier.fillMaxSize(),
             )
         }

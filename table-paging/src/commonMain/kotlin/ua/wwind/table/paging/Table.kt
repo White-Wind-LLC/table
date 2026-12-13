@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import co.touchlab.kermit.Logger
 import kotlinx.collections.immutable.ImmutableList
@@ -142,6 +143,8 @@ private fun <T : Any> rememberPagedRowKeyAt(
  * @param border outer border stroke; `null` uses theme default, [TableDefaults.NoBorder] disables border
  * @param fullWidthRows items drawn across the viewport with their own content instead of cells;
  * hold the instance in `remember` — see [FullWidthRows]
+ * @param bottomContentPadding room below the last row that scrolls with the rows, for content laid over
+ * the bottom of the table, such as a floating action bar; see [ua.wwind.table.Table]
  */
 @Composable
 @Suppress("LongParameterList", "ktlint:standard:function-naming")
@@ -174,6 +177,7 @@ public fun <T : Any, C, E> Table(
     shape: Shape = RoundedCornerShape(4.dp),
     border: BorderStroke? = null,
     fullWidthRows: FullWidthRows<T>? = null,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     WarnOnDefaultRowKeyWithBlocks(rowBlocks, rowKey)
     val itemsCount = remember(items) { items?.data?.size ?: 0 }
@@ -211,6 +215,7 @@ public fun <T : Any, C, E> Table(
         fullWidthRows = fullWidthRows,
         // A paged read asks the pager to load; the loaded window answers without that.
         peekItemAt = remember(items) { { index: Int -> items?.data?.values?.get(index) } },
+        bottomContentPadding = bottomContentPadding,
     )
 }
 
@@ -266,6 +271,8 @@ public fun <T : Any, C, E> Table(
  * @param border outer border stroke; `null` uses theme default, [TableDefaults.NoBorder] disables border
  * @param fullWidthRows items drawn across the viewport with their own content instead of cells;
  * hold the instance in `remember` — see [FullWidthRows]
+ * @param bottomContentPadding room below the last row that scrolls with the rows, for content laid over
+ * the bottom of the table, such as a floating action bar; see [ua.wwind.table.Table]
  */
 @Composable
 @Suppress("LongParameterList", "ktlint:standard:function-naming")
@@ -297,6 +304,7 @@ public fun <T : Any, C> Table(
     shape: Shape = RoundedCornerShape(4.dp),
     border: BorderStroke? = null,
     fullWidthRows: FullWidthRows<T>? = null,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     WarnOnDefaultRowKeyWithBlocks(rowBlocks, rowKey)
     val itemsCount = remember(items) { items?.data?.size ?: 0 }
@@ -333,5 +341,6 @@ public fun <T : Any, C> Table(
         fullWidthRows = fullWidthRows,
         // A paged read asks the pager to load; the loaded window answers without that.
         peekItemAt = remember(items) { { index: Int -> items?.data?.values?.get(index) } },
+        bottomContentPadding = bottomContentPadding,
     )
 }

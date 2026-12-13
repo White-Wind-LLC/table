@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ### Unreleased
 
+- Added: `bottomContentPadding` on `Table`, `EditableTable` and the paged `Table`: room below the last row that scrolls
+  with the rows, for a bar laid over the bottom of the table. At the end of the list the last row rests above the bar;
+  keyboard navigation and paging keep the focused row above it. Not applied to an embedded table. The functions
+  have a new last parameter, so their JVM signatures changed: recompile libraries that call them.
 - Added: collapse a row block to its header. `RowBlocks.collapse` takes a `RowBlockCollapseState`
   (`rememberRowBlockCollapseState()`, `toggle`, `setCollapsed`, `collapseAll`, `expandAll`), keyed by block id so it
   survives updates of the row list. Inside `blockHeader`, `isBlockCollapsed` and `toggleBlockCollapsed()` (also

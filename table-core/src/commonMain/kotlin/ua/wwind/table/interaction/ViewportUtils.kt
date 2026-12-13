@@ -196,7 +196,12 @@ internal fun <C> TableState<C>.estimatedUnitHeight(
     return rows.sumOf { row -> estimatedRowHeight(row, density) + dividerPx + rowTopOffset(row) }
 }
 
-internal fun LazyListLayoutInfo.viewportHeightPx(): Int = (viewportEndOffset - viewportStartOffset).coerceAtLeast(0)
+/**
+ * Height of the part of the viewport a row can be read in: the content padding after the rows is left out,
+ * since whatever the caller lays over the bottom of the table covers it.
+ */
+internal fun LazyListLayoutInfo.viewportHeightPx(): Int =
+    (viewportEndOffset - viewportStartOffset - afterContentPadding).coerceAtLeast(0)
 
 /** Ensure that the given column becomes fully visible horizontally. */
 public suspend fun <T : Any, C, E> ensureColumnFullyVisible(
