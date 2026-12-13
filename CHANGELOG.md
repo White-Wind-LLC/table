@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+### Unreleased
+
+- Changed: the published `-javadoc.jar` artifacts are empty placeholders now (Maven Central requires the file, not
+  its content), which cuts a release from ~52 MB to ~25 MB. KDoc in the IDE still comes from `-sources.jar`; the API
+  reference lives at https://white-wind-llc.github.io/table/api/.
+
 ### 3.14.0 — 2026-12-11
 
 Fit a column to the header it declares with `measureHeader()`. Source compatible; recompile libraries that construct
