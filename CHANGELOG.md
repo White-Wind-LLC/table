@@ -2,7 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
-### Unreleased
+### 3.15.0 — 2026-12-14
+
+Collapsible row blocks and bottom content padding, plus auto-width fixes and a build that can be included from
+source. The `iosX64` target is gone; recompile libraries that call the table functions or construct `RowBlocks`.
 
 - Removed: the `iosX64` (Intel iOS simulator) target. Compose Multiplatform 1.13 no longer publishes it, so a build
   that configured it, the default off Apple Silicon (Linux CI included), failed to resolve its dependencies.
@@ -14,7 +17,6 @@ All notable changes to this project will be documented in this file.
 - Changed: built with Kotlin 2.4.21 and AGP 9.5.3. A build that includes this one from source (`includeBuild`) does
   not configure the samples, and the convention plugins are `ua.wwind.table.convention.*`, so they do not clash with
   the including build's own. `-PenableAndroid=false` and `-PenableJvm=false` configure.
-
 - Added: `bottomContentPadding` on `Table`, `EditableTable` and the paged `Table`: room below the last row that scrolls
   with the rows, for a bar laid over the bottom of the table. At the end of the list the last row rests above the bar;
   keyboard navigation and paging keep the focused row above it. Not applied to an embedded table. The functions
@@ -30,6 +32,8 @@ All notable changes to this project will be documented in this file.
 - Changed: the published `-javadoc.jar` artifacts are empty placeholders now (Maven Central requires the file, not
   its content), which cuts a release from ~52 MB to ~25 MB. KDoc in the IDE still comes from `-sources.jar`; the API
   reference lives at https://white-wind-llc.github.io/table/api/.
+
+Compare: [v3.14.0...v3.15.0](https://github.com/White-Wind-LLC/table/compare/v3.14.0...v3.15.0)
 
 ### 3.14.0 — 2026-12-11
 
