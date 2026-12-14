@@ -96,3 +96,12 @@ compose.resources {
     publicResClass = false
     generateResClass = always
 }
+
+// `-PreadmeScreenshotsDir=<absolute path>` makes ReadmeScreenshotsTest write the README images there.
+providers.gradleProperty("readmeScreenshotsDir").orNull?.let { dir ->
+    tasks.named<Test>("jvmTest") {
+        systemProperty("readme.screenshots.dir", dir)
+        // The images are the point of such a run, so it never counts as up to date.
+        outputs.upToDateWhen { false }
+    }
+}
