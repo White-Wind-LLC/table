@@ -5,7 +5,10 @@
 Compose Multiplatform data table with Material 3 look & feel. Includes a core table (`table-core`), a conditional
 formatting add‑on (`table-format`), and paging integration (`table-paging`).
 
-![Data Table Example](docs/content/images/datatable-example.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/content/images/readme-demo-dark.png">
+  <img alt="Data table with filter chips, sorting, pinned columns, checkbox selection, collapsible row blocks, status chips, sparklines and a totals footer" src="docs/content/images/readme-demo-light.png">
+</picture>
 
 ## Documentation
 
