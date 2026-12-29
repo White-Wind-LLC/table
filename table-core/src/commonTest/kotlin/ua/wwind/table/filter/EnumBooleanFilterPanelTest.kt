@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
+import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -125,6 +126,100 @@ class EnumBooleanFilterPanelTest {
             onNodeWithText("None").performClick()
             waitForIdle()
             assertThat(applied?.values.orEmpty()).containsExactlyInAnyOrder(Planet.Earth)
+        }
+
+    @Test
+    fun `not equals panel shows its condition and changes its single value`() =
+        runComposeUiTest {
+            var applied: TableFilterState<*>? = null
+            setContent {
+                FilterPanel(
+                    type = planetFilter(),
+                    state = planetState(FilterConstraint.NOT_EQUALS, listOf(Planet.Earth)),
+                    tableData = Unit,
+                    expanded = true,
+                    onDismissRequest = {},
+                    strings = DefaultStrings,
+                    autoApplyFilters = true,
+                    autoFilterDebounce = 0,
+                    onChange = { applied = it },
+                )
+            }
+            onNodeWithText("Not equals").assertIsDisplayed()
+            onNodeWithText("Earth").performClick()
+            onNodeWithText("Mars").performClick()
+            waitForIdle()
+            assertThat(applied).isEqualTo(TableFilterState(FilterConstraint.NOT_EQUALS, listOf(Planet.Mars)))
+        }
+
+    @Test
+    fun `not equals panel clears the filter`() =
+        runComposeUiTest {
+            var applied: TableFilterState<*>? = planetState(FilterConstraint.NOT_EQUALS, listOf(Planet.Earth))
+            setContent {
+                FilterPanel(
+                    type = planetFilter(),
+                    state = planetState(FilterConstraint.NOT_EQUALS, listOf(Planet.Earth)),
+                    tableData = Unit,
+                    expanded = true,
+                    onDismissRequest = {},
+                    strings = DefaultStrings,
+                    autoApplyFilters = true,
+                    autoFilterDebounce = 0,
+                    onChange = { applied = it },
+                )
+            }
+            onNodeWithText("Clear").performClick()
+            waitForIdle()
+            assertThat(applied).isNull()
+        }
+
+    @Test
+    fun `switching to not equals keeps one of several values`() =
+        runComposeUiTest {
+            var applied: TableFilterState<*>? = null
+            val type =
+                planetFilter().copy(constraints = persistentListOf(FilterConstraint.IN, FilterConstraint.NOT_EQUALS))
+            setContent {
+                FilterPanel(
+                    type = type,
+                    state = planetState(FilterConstraint.IN, listOf(Planet.Earth, Planet.Mars)),
+                    tableData = Unit,
+                    expanded = true,
+                    onDismissRequest = {},
+                    strings = DefaultStrings,
+                    autoApplyFilters = true,
+                    autoFilterDebounce = 0,
+                    onChange = { applied = it },
+                )
+            }
+            onNodeWithText("Is any of").performClick()
+            onNodeWithText("Not equals").performClick()
+            waitForIdle()
+            assertThat(applied).isEqualTo(TableFilterState(FilterConstraint.NOT_EQUALS, listOf(Planet.Earth)))
+        }
+
+    @Test
+    fun `panel with an unsupported condition opens and lets the condition change`() =
+        runComposeUiTest {
+            var applied: TableFilterState<*>? = null
+            setContent {
+                FilterPanel(
+                    type = planetFilter(),
+                    state = planetState(FilterConstraint.GT, listOf(Planet.Earth)),
+                    tableData = Unit,
+                    expanded = true,
+                    onDismissRequest = {},
+                    strings = DefaultStrings,
+                    autoApplyFilters = true,
+                    autoFilterDebounce = 0,
+                    onChange = { applied = it },
+                )
+            }
+            onNodeWithText("Greater than").performClick()
+            onNodeWithText("Equals").performClick()
+            waitForIdle()
+            assertThat(applied).isEqualTo(TableFilterState(FilterConstraint.EQUALS, listOf(Planet.Earth)))
         }
 
     @Test

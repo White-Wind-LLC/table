@@ -49,7 +49,7 @@ internal fun <E : Enum<E>> EnumFilter(
     )
 
     when (enumFilterState.constraint) {
-        FilterConstraint.EQUALS -> {
+        FilterConstraint.EQUALS, FilterConstraint.NOT_EQUALS -> {
             FilterDropdownAnyField(
                 currentValue = enumFilterState.selectedValues.firstOrNull(),
                 getTitle = { item ->
@@ -110,7 +110,7 @@ internal fun <E : Enum<E>> EnumFilter(
         }
 
         else -> {
-            error("Unsupported constraint for enum filter: ${enumFilterState.constraint}")
+            // A state set from outside may carry any condition: show it and let it be changed or cleared
         }
     }
 

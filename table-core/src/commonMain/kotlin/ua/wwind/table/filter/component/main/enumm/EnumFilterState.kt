@@ -42,7 +42,7 @@ internal data class EnumFilterState<T : Enum<T>>(
  *
  * This implementation ensures:
  * - Automatic synchronization between fast and main filters
- * - Support for single selection (EQUALS constraint) and multiple selection (IN/NOT_IN)
+ * - Support for single selection (EQUALS/NOT_EQUALS constraint) and multiple selection (IN/NOT_IN)
  * - Debounced filter updates for performance
  * - Proper handling of external state changes
  *
@@ -134,7 +134,7 @@ internal fun <T : Enum<T>> rememberEnumFilterState(
             },
             onConstraintChange = { newConstraint ->
                 editingConstraint = newConstraint
-                if (newConstraint == FilterConstraint.EQUALS && editingValues.size > 1) {
+                if (newConstraint == FilterConstraint.EQUALS || newConstraint == FilterConstraint.NOT_EQUALS) {
                     editingValues = editingValues.take(1)
                 }
                 if (newConstraint == FilterConstraint.IS_NULL || newConstraint == FilterConstraint.IS_NOT_NULL) {
