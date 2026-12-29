@@ -2,10 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-### Unreleased
+### 3.15.1 — 2026-12-30
+
+Fixes for enum columns filtered with `NOT_EQUALS`. Source and binary compatible.
 
 - Fixed: the filter panel of an enum column no longer crashes on a `NOT_EQUALS` filter; it edits its single value.
 - Fixed: a `NOT_EQUALS` filter of an enum column has a text on its active-filter chip.
+
+Compare: [v3.15.0...v3.15.1](https://github.com/White-Wind-LLC/table/compare/v3.15.0...v3.15.1)
 
 ### 3.15.0 — 2026-12-14
 
