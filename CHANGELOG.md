@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ### Unreleased
 
 - Fixed: the filter panel of an enum column no longer crashes on a `NOT_EQUALS` filter; it edits its single value.
+- Fixed: a `NOT_EQUALS` filter of an enum column has a text on its active-filter chip.
 
 ### 3.15.0 — 2026-12-14
 

@@ -865,7 +865,7 @@ internal fun buildFilterChipTextUnsafe(
         is TableFilterType.EnumTableFilter<*> -> {
             val list = state.values ?: return null
             when (constraint) {
-                FilterConstraint.EQUALS -> {
+                FilterConstraint.EQUALS, FilterConstraint.NOT_EQUALS -> {
                     val single = (list.singleOrNull() as? Enum<*>) ?: return null
                     val title = (filterType.getTitle as @Composable (Enum<*>) -> String).invoke(single)
                     "${strings.get(constraint.toUiString())} $title"
