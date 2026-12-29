@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+### Unreleased
+
+- Fixed: the filter panel of an enum column no longer crashes on a `NOT_EQUALS` filter; it edits its single value.
+
 ### 3.15.0 — 2026-12-14
 
 Collapsible row blocks and bottom content padding, plus auto-width fixes and a build that can be included from
