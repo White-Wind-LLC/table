@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+### Unreleased
+
+- Fixed: switching a date filter to `BETWEEN` with a date already picked no longer clears the filter and the panel.
+  A range with only one date keeps its input, asks for the other one and leaves the applied filter as it was, as the
+  number filter does.
+
 ### 3.15.1 — 2026-12-30
 
 Fixes for enum columns filtered with `NOT_EQUALS`. Source and binary compatible.

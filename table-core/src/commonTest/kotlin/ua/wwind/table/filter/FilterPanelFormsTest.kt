@@ -1,12 +1,19 @@
 package ua.wwind.table.filter
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -125,6 +132,79 @@ class FilterPanelFormsTest {
             onNodeWithText("Enter both values").assertDoesNotExist()
             onNodeWithText("From").performTextInput("3")
             onNodeWithText("Enter both values").assertIsDisplayed()
+        }
+
+    @Test
+    fun `picking between for a dated filter shows its date in from`() =
+        runComposeUiTest {
+            val isoStrings =
+                object : StringProvider by DefaultStrings {
+                    @Composable
+                    override fun formatDate(date: LocalDate): String = date.toString()
+                }
+            val greaterThan = TableFilterState(FilterConstraint.GT, listOf(LocalDate(2027, 1, 1)))
+            var applied by mutableStateOf<TableFilterState<LocalDate>?>(greaterThan)
+            setContent {
+                FilterPanel(
+                    type = TableFilterType.DateTableFilter(),
+                    state = applied,
+                    tableData = Unit,
+                    expanded = true,
+                    onDismissRequest = {},
+                    strings = isoStrings,
+                    autoApplyFilters = true,
+                    autoFilterDebounce = 0,
+                    onChange = { applied = it },
+                )
+            }
+            onNodeWithText("Greater than").performClick()
+            onNodeWithText("Between").performClick()
+            waitForIdle()
+
+            onNode(hasText("From") and hasText("2027-01-01")).assertIsDisplayed()
+            onNodeWithText("To").assertIsDisplayed()
+            onNodeWithText("Enter both values").assertIsDisplayed()
+            assertThat(applied).isEqualTo(greaterThan)
+        }
+
+    @Test
+    fun `half filled date range asks for both values and blocks apply`() =
+        runComposeUiTest {
+            setContent {
+                FilterPanel(
+                    type = TableFilterType.DateTableFilter(),
+                    state = TableFilterState(FilterConstraint.BETWEEN, listOf(LocalDate(2027, 1, 1))),
+                    tableData = Unit,
+                    expanded = true,
+                    onDismissRequest = {},
+                    strings = DefaultStrings,
+                    autoApplyFilters = false,
+                    autoFilterDebounce = 0,
+                    onChange = {},
+                )
+            }
+            onNodeWithText("Enter both values").assertIsDisplayed()
+            onNodeWithText("Apply").assertIsNotEnabled()
+        }
+
+    @Test
+    fun `empty date range shows no error`() =
+        runComposeUiTest {
+            setContent {
+                FilterPanel(
+                    type = TableFilterType.DateTableFilter(),
+                    state = TableFilterState<LocalDate>(FilterConstraint.BETWEEN, null),
+                    tableData = Unit,
+                    expanded = true,
+                    onDismissRequest = {},
+                    strings = DefaultStrings,
+                    autoApplyFilters = false,
+                    autoFilterDebounce = 0,
+                    onChange = {},
+                )
+            }
+            onNodeWithText("Enter both values").assertDoesNotExist()
+            onNodeWithText("Apply").assertIsEnabled()
         }
 
     @Test
