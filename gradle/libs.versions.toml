@@ -42,14 +42,13 @@ fastscroller = "0.3.2"
 # --- Testing & Tooling ---
 assertk = "0.28.1"
 turbine = "1.2.1"
-hotReload = "1.1.1"
-buildKonfig = "0.22.0"
+hotReload = "1.3.0"
 detekt = "2.0.0-alpha.6"
 compose-rules = "0.6.6"
-spotless = "8.10.2"
+spotless = "8.12.0"
 ktlint = "1.8.0"
 kover = "0.9.11"
-dokka = "2.2.0"
+dokka = "2.3.1"
 mavenPublish = "0.37.0"
 stability-analyzer = "0.16.0"
 
@@ -119,8 +118,7 @@ gradle-compose = { module = "org.jetbrains.compose:compose-gradle-plugin", versi
 gradle-compose-hot-reload = { module = "org.jetbrains.compose.hot-reload:hot-reload-gradle-plugin", version.ref = "hotReload" }
 gradle-stability-analyzer = { module = "com.github.skydoves.compose.stability.analyzer:com.github.skydoves.compose.stability.analyzer.gradle.plugin", version.ref = "stability-analyzer" }
 
-# Resources & Multiplatform tooling
-gradle-buildkonfig = { module = "com.codingfeline.buildkonfig:com.codingfeline.buildkonfig.gradle.plugin", version.ref = "buildKonfig" }
+# Quality, docs & publishing
 gradle-detekt = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 gradle-spotless = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 gradle-kover = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
@@ -143,9 +141,6 @@ hot-reload = { id = "org.jetbrains.compose.hot-reload", version.ref = "hotReload
 # --- Android (AGP) ---
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-
-# --- Resources & Multiplatform tooling ---
-buildKonfig = { id = "com.codingfeline.buildkonfig", version.ref = "buildKonfig" }
 
 # --- Testing utilities ---
 detekt = { id = "dev.detekt", version.ref = "detekt" }
