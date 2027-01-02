@@ -86,7 +86,7 @@ class FilterChipCustomizationTest {
             setTable(columns, and(eq("a"), or(eq("a", "x"), eq("b"))), wrapChips = false)
 
             onNodeWithText("Custom A").assertIsDisplayed()
-            onNodeWithContentDescription("Any of: A equals \"x\", or B equals \"b\"").performClick()
+            onNodeWithContentDescription("""Any of: A equals "x", or B equals "b"""").performClick()
             waitForIdle()
 
             assertThat(onAllNodesWithText("Custom A").fetchSemanticsNodes().size).isEqualTo(2)
@@ -170,7 +170,7 @@ class FilterChipCustomizationTest {
 
             assertThat(onAllNodesWithText("Legacy A").fetchSemanticsNodes().size).isEqualTo(1)
             // The merged same-column chip is a group and keeps the library's text.
-            onNodeWithText("A: Equals \"p\" or Equals \"q\"", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithText("""A: Equals "p" or Equals "q"""", useUnmergedTree = true).assertIsDisplayed()
             openGroup()
 
             assertThat(onAllNodesWithText("Legacy A").fetchSemanticsNodes().size).isEqualTo(2)

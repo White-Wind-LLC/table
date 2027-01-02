@@ -147,7 +147,7 @@ class ActiveFilterTreeRowTest {
             assertThat(group.text).isEqualTo("A, B")
             assertThat(group.operator).isEqualTo(Operator.OR)
             assertThat(group.itemCount).isEqualTo(2)
-            assertThat(group.description).isEqualTo("Any of: A equals \"a\", or B equals \"b\"")
+            assertThat(group.description).isEqualTo("""Any of: A equals "a", or B equals "b"""")
             onNodeWithContentDescription(group.description).assertIsDisplayed()
             onNodeWithText("C: Equals \"c\"").assertIsDisplayed()
             assertThat(onAllNodesWithContentDescription("Clear filter").fetchSemanticsNodes().size).isEqualTo(1)
@@ -223,7 +223,7 @@ class ActiveFilterTreeRowTest {
 
             val group = lastGroup!!
             assertThat(group.sharedColumn).isEqualTo("a")
-            assertThat(group.text).isEqualTo("A: Equals \"x\" or Equals \"y\"")
+            assertThat(group.text).isEqualTo("""A: Equals "x" or Equals "y"""")
             assertThat(group.columnTitles).containsExactly("A")
         }
 
@@ -517,7 +517,7 @@ class ActiveFilterTreeRowTest {
             assertThat(group.text).isEqualTo("A, B, old")
             assertThat(group.columnTitles).containsExactly("A", "B", "old")
             assertThat(group.description)
-                .isEqualTo("Any of: A equals \"a\", or B equals \"b\", or Unknown field: old")
+                .isEqualTo("""Any of: A equals "a", or B equals "b", or Unknown field: old""")
             onNodeWithText("C: Equals \"c\"").assertIsDisplayed()
         }
 
