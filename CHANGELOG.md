@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
   on Kotlin 2.4.x, without a guarantee from Kotlin either.
 - Updated: the libraries the modules bring into your build. None of them raises the minimum Kotlin, Compose or
   `compileSdk` version.
+  - `kotlinx-datetime` to 0.9.1 (from 0.8.0): deprecates some time zone functions, see its
+    [release notes](https://github.com/Kotlin/kotlinx-datetime/releases/tag/v0.9.0).
   - `sh.calvin.reorderable:reorderable` to 3.2.0 (from 3.1.0): a row, column or format rule dragged past the last one
     moves to the end, even when a fast drag skips the items in between.
   - `ua.wwind.paging:paging-core` to 2.4.2 (from 2.4.0): fixes a `ConcurrentModificationException` and duplicate
