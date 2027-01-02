@@ -92,7 +92,7 @@ public sealed class TableFilterType<T>(
 
         /** Default helpers for Double values. */
         public object DoubleDelegate : NumberFilterDelegate<Double> {
-            public override val regex: Regex = Regex("^-?\\d*\\.?\\d*$")
+            public override val regex: Regex = Regex("""^-?\d*\.?\d*$""")
             public override val default: Double = 0.0
 
             public override fun parse(input: String): Double? = input.toDoubleOrNull()

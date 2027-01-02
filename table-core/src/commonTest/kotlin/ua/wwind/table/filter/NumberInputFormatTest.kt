@@ -87,7 +87,7 @@ class NumberInputFormatTest {
 
     /** Money in cents shown as `12.34`; a delegate written against the dot-only contract. */
     private object LongCents : NumberFilterDelegate<Long> {
-        override val regex: Regex = Regex("^-?\\d*\\.?\\d{0,2}$")
+        override val regex: Regex = Regex("""^-?\d*\.?\d{0,2}$""")
         override val default: Long = 0
 
         override fun parse(input: String): Long? {

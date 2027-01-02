@@ -40,13 +40,13 @@ import ua.wwind.table.strings.DefaultStrings
 @Composable
 fun PersonMovementsSection(
     person: Person,
+    modifier: Modifier = Modifier,
     useCompactMode: Boolean = false,
     enableRowReorder: Boolean = false,
     enableRowBlocks: Boolean = false,
     onRowMove: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onBlockMove: (RowBlockMove) -> Unit = {},
     onRowWithinBlockMove: (RowWithinBlockMove) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val columns =
         remember(useCompactMode, enableRowReorder) {
