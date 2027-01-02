@@ -10,6 +10,14 @@ All notable changes to this project will be documented in this file.
 - Changed: built with Kotlin 2.5.0, which raises what your build needs. An iOS, JS or Wasm target should compile with
   Kotlin 2.5.0 or newer: an older compiler is not guaranteed to read these klibs. JVM and Android should keep working
   on Kotlin 2.4.x, without a guarantee from Kotlin either.
+- Updated: the libraries the modules bring into your build. None of them raises the minimum Kotlin, Compose or
+  `compileSdk` version.
+  - `sh.calvin.reorderable:reorderable` to 3.2.0 (from 3.1.0): a row, column or format rule dragged past the last one
+    moves to the end, even when a fast drag skips the items in between.
+  - `ua.wwind.paging:paging-core` to 2.4.2 (from 2.4.0): fixes a `ConcurrentModificationException` and duplicate
+    subscriptions in `StreamingPager`.
+  - `kotlinx-collections-immutable` to 0.5.2 (from 0.5.1), `kermit` to 2.2.1 (from 2.1.0), `slf4j` to 2.0.20 (from
+    2.0.18) and `androidx.activity:activity-compose` to 1.13.1 (from 1.13.0).
 
 ### 3.15.1 — 2026-12-30
 
