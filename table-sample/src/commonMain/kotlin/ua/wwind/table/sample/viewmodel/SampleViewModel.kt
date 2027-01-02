@@ -43,6 +43,15 @@ internal fun TableFilterNode.Group<PersonColumn>.withoutTopLevelConditions(
 ): TableFilterNode.Group<PersonColumn> =
     copy(children = children.filterNot { it is TableFilterNode.Condition && it.column == column })
 
+/**
+ * The list with the item at [from] moved to [to], the rows in between shifting by one. Not a swap: a
+ * drag past the last row reports a target that is not a neighbour of the dragged row.
+ */
+internal fun <T> List<T>.withItemMoved(
+    from: Int,
+    to: Int,
+): List<T> = toMutableList().apply { add(to, removeAt(from)) }
+
 class SampleViewModel : ViewModel() {
     // StateFlow for people list to enable reactive transformations
     private val _people = MutableStateFlow<List<Person>>(createDemoData())
@@ -536,15 +545,11 @@ class SampleViewModel : ViewModel() {
             }
 
             moved = true
-            currentPeople.toMutableList().apply {
-                val sourcePerson = this[sourceIndex]
-                this[sourceIndex] = this[targetIndex]
-                this[targetIndex] = sourcePerson
-            }
+            currentPeople.withItemMoved(sourceIndex, targetIndex)
         }
         if (moved) {
             // Same invariant as moveBlock below: an active sort is a live projection over the
-            // source, and any projection re-pins row order — the swap would commit to the source
+            // source, and any projection re-pins row order — the move would commit to the source
             // yet never show. Clearing the sort keeps the reorder visible.
             currentSort.value = null
         }

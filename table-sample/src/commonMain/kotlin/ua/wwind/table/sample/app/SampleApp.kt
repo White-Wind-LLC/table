@@ -371,7 +371,7 @@ fun SampleApp(
                                             }
                                         },
                                         // Non-null blocks take over the drag inside the table, so the
-                                        // plain single-row swap demo (onRowMove) still applies only
+                                        // plain single-row move demo (onRowMove) still applies only
                                         // while blocks are off.
                                         rowBlocks = rowBlocks,
                                         onMovementBlockMove = { person, move ->
