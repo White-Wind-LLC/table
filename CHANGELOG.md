@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 - Fixed: switching a date filter to `BETWEEN` with a date already picked no longer clears the filter and the panel.
   A range with only one date keeps its input, asks for the other one and leaves the applied filter as it was, as the
   number filter does.
+- Changed: built with Kotlin 2.5.0, which raises what your build needs. An iOS, JS or Wasm target should compile with
+  Kotlin 2.5.0 or newer: an older compiler is not guaranteed to read these klibs. JVM and Android should keep working
+  on Kotlin 2.4.x, without a guarantee from Kotlin either.
 
 ### 3.15.1 — 2026-12-30
 
