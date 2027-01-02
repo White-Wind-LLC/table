@@ -24,7 +24,6 @@ dependencies {
     implementation(libs.gradle.kotlin.compose.compiler)
     implementation(libs.gradle.stability.analyzer)
     implementation(libs.gradle.kotlin.allopen)
-    implementation(libs.gradle.buildkonfig)
     // Quality & Coverage plugins available to precompiled scripts
     implementation(libs.gradle.detekt)
     implementation(libs.gradle.spotless)
