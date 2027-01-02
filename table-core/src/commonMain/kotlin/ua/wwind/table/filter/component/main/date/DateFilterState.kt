@@ -29,6 +29,8 @@ internal data class DateFilterState(
     val secondDate: LocalDate?,
     val constraint: FilterConstraint,
     val isEditing: Boolean,
+    /** Only one date of a BETWEEN range is picked, so the filter can't be applied yet. */
+    val isRangeIncomplete: Boolean,
     val onFirstDateChange: (LocalDate?) -> Unit,
     val onSecondDateChange: (LocalDate?) -> Unit,
     val onConstraintChange: (FilterConstraint) -> Unit,
@@ -103,29 +105,25 @@ internal fun rememberDateFilterState(
         }
     }
 
+    // isEditing stays true only for a half-filled range, keeping it for the user to complete.
+    val applyEdit = {
+        val emission = resolveDateFilter(editingFirstDate, editingSecondDate, editingConstraint)
+        isEditing = !applyEmission(emission, currentOnStateChange.value)
+    }
+
     // Auto-apply with debounce
     if (autoApply) {
         LaunchedEffect(editingFirstDate, editingSecondDate, editingConstraint) {
             if (isEditing) {
                 delay(debounceMs)
-                isEditing = false
-                applyEmission(
-                    resolveDateFilter(editingFirstDate, editingSecondDate, editingConstraint),
-                    currentOnStateChange.value,
-                )
+                applyEdit()
             }
         }
     }
 
     // An edit still waiting on the debounce when the panel closes is applied, not dropped.
     RegisterPendingFilterEdit(autoApply) {
-        if (isEditing) {
-            isEditing = false
-            applyEmission(
-                resolveDateFilter(editingFirstDate, editingSecondDate, editingConstraint),
-                currentOnStateChange.value,
-            )
-        }
+        if (isEditing) applyEdit()
     }
 
     return remember(editingFirstDate, editingSecondDate, editingConstraint, isEditing) {
@@ -134,6 +132,8 @@ internal fun rememberDateFilterState(
             secondDate = editingSecondDate,
             constraint = editingConstraint,
             isEditing = isEditing,
+            isRangeIncomplete =
+                resolveDateFilter(editingFirstDate, editingSecondDate, editingConstraint) == FilterEmission.Invalid,
             onFirstDateChange = { newDate ->
                 editingFirstDate = newDate
                 isEditing = true
@@ -149,13 +149,7 @@ internal fun rememberDateFilterState(
                 }
                 isEditing = true
             },
-            applyFilter = {
-                applyEmission(
-                    resolveDateFilter(editingFirstDate, editingSecondDate, editingConstraint),
-                    currentOnStateChange.value,
-                )
-                isEditing = false
-            },
+            applyFilter = applyEdit,
             clearFilter = {
                 editingFirstDate = null
                 editingSecondDate = null
@@ -193,8 +187,9 @@ private fun dateFilterValues(
  * Resolves the current date-filter input into the single [FilterEmission] that both the debounced
  * auto-apply path and the explicit Apply path act on, so the two can never disagree (issue #55).
  *
- * Dates are picked, not typed, so there is no malformed-input state: a constraint whose required
- * date(s) have not all been chosen simply clears the filter.
+ * - No date picked clears the filter.
+ * - A BETWEEN range with only one of its dates is [FilterEmission.Invalid]: nothing is emitted and the
+ *   input is kept so the user can pick the other one.
  */
 internal fun resolveDateFilter(
     firstDate: LocalDate?,
@@ -202,9 +197,11 @@ internal fun resolveDateFilter(
     constraint: FilterConstraint,
 ): FilterEmission<LocalDate> {
     val values = dateFilterValues(firstDate, secondDate, constraint)
-    return if (values == null) {
-        FilterEmission.Clear
-    } else {
-        FilterEmission.Apply(TableFilterState(constraint, values))
+    val isRangeIncomplete =
+        constraint == FilterConstraint.BETWEEN && (firstDate == null) != (secondDate == null)
+    return when {
+        values != null -> FilterEmission.Apply(TableFilterState(constraint, values))
+        isRangeIncomplete -> FilterEmission.Invalid
+        else -> FilterEmission.Clear
     }
 }

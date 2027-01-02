@@ -21,7 +21,8 @@ internal sealed interface FilterEmission<out T> {
 
     /**
      * The input is present but does not form a valid, complete filter. Emit nothing, keep the input
-     * so the user can correct it, and surface the error in the UI. Produced by the number filter only.
+     * so the user can correct it, and surface the error in the UI. Produced by the number
+     * and date filters.
      */
     data object Invalid : FilterEmission<Nothing>
 }

@@ -3,11 +3,13 @@ package ua.wwind.table.filter.component.main.date
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +75,27 @@ internal fun DateFilter(
     )
 
     if (!isNullConstraint) {
+        DateFields(dateFilterState, isBetween, strings)
+    }
+
+    FilterPanelActions(
+        onClose = onClose,
+        onApply = { dateFilterState.applyFilter() },
+        onClear = { dateFilterState.clearFilter() },
+        autoApplyFilters = autoApplyFilters,
+        enabled = !dateFilterState.isRangeIncomplete,
+        strings = strings,
+    )
+}
+
+/** The date field (or From/To pair) with a message under them while the pair lacks one date. */
+@Composable
+private fun DateFields(
+    dateFilterState: DateFilterState,
+    isBetween: Boolean,
+    strings: StringProvider,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -81,37 +104,34 @@ internal fun DateFilter(
             val firstLabel = if (isBetween) UiString.FilterRangeFromPlaceholder else UiString.FilterDateLabel
             DateField(
                 value = dateFilterState.firstDate,
-                onDateSelect = { selected ->
-                    dateFilterState.onFirstDateChange(selected)
-                },
+                onDateSelect = dateFilterState.onFirstDateChange,
                 modifier = Modifier.weight(1f),
                 label = { Text(strings.get(firstLabel), maxLines = 1) },
                 onClear = { dateFilterState.onFirstDateChange(null) },
                 strings = strings,
+                isError = dateFilterState.isRangeIncomplete,
             )
 
             if (isBetween) {
                 DateField(
                     value = dateFilterState.secondDate,
-                    onDateSelect = { selected ->
-                        dateFilterState.onSecondDateChange(selected)
-                    },
+                    onDateSelect = dateFilterState.onSecondDateChange,
                     modifier = Modifier.weight(1f),
                     label = { Text(strings.get(UiString.FilterRangeToPlaceholder), maxLines = 1) },
                     onClear = { dateFilterState.onSecondDateChange(null) },
                     strings = strings,
+                    isError = dateFilterState.isRangeIncomplete,
                 )
             }
         }
+        if (dateFilterState.isRangeIncomplete) {
+            Text(
+                text = strings.get(UiString.FilterErrorRangeIncomplete),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
-
-    FilterPanelActions(
-        onClose = onClose,
-        onApply = { dateFilterState.applyFilter() },
-        onClear = { dateFilterState.clearFilter() },
-        autoApplyFilters = autoApplyFilters,
-        strings = strings,
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class)
@@ -126,6 +146,7 @@ internal fun DateField(
     dateValidator: (Long) -> Boolean = { true },
     contentPadding: PaddingValues = TableTextFieldDefaults.contentPadding(),
     showBorder: Boolean = true,
+    isError: Boolean = false,
 ) {
     var showDatePickerDialog by remember {
         mutableStateOf(false)
@@ -157,6 +178,7 @@ internal fun DateField(
         interactionSource = interactionSource,
         modifier = modifier,
         singleLine = true,
+        isError = isError,
         contentPadding = contentPadding,
         showBorder = showBorder,
     )

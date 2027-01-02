@@ -31,8 +31,18 @@ class ResolveDateFilterTest {
     }
 
     @Test
-    fun `incomplete range clears`() {
-        assertThat(resolveDateFilter(first, null, FilterConstraint.BETWEEN)).isEqualTo(FilterEmission.Clear)
+    fun `range with only from is invalid`() {
+        assertThat(resolveDateFilter(first, null, FilterConstraint.BETWEEN)).isEqualTo(FilterEmission.Invalid)
+    }
+
+    @Test
+    fun `range with only to is invalid`() {
+        assertThat(resolveDateFilter(null, second, FilterConstraint.BETWEEN)).isEqualTo(FilterEmission.Invalid)
+    }
+
+    @Test
+    fun `empty range clears`() {
+        assertThat(resolveDateFilter(null, null, FilterConstraint.BETWEEN)).isEqualTo(FilterEmission.Clear)
     }
 
     @Test

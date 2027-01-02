@@ -5,6 +5,8 @@
   via `rangeOptions`.
 - **BooleanTableFilter**: equals; optional `getTitle(BooleanType)`.
 - **DateTableFilter**: gt/gte/lt/lte/equals/between/is_null/is_not_null (uses `kotlinx.datetime.LocalDate`).
+  As in the number filter, a `between` range with only one value is not applied: the panel keeps it and asks for the
+  other one.
 - **EnumTableFilter<T: Enum<T>>**: in/not_in/equals with `options: List<T>` and `getTitle(T)`. An optional
   `getHint(T)` adds a one-line explanation under an option's title in the options list (null for no hint); the
   selected value, the search and the chips use the title only. The panel also edits a single not_equals value; add
